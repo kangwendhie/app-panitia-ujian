@@ -1,0 +1,270 @@
+<?php
+/**
+ * Jadwal ujian.
+ */
+require_once APP_ROOT . '/app/spreadsheet.php';
+
+$title = 'Jadwal Ujian';
+$ua = require_ujian();
+$uid = (int)$ua['id'];
+$mapelList = pluck(rows("SELECT id, CONCAT(COALESCE(CONCAT(kode, ' - '), ''), nama) n FROM mapel ORDER BY nama"), 'n');
+$kelasAll = kelas_all();
+
+$saveKelas = function (int $jadwalId, array $kelasIds): void {
+    q('DELETE FROM jadwal_kelas WHERE jadwal_id = ?', [$jadwalId]);
+    foreach (array_unique(array_filter(array_map('intval', $kelasIds))) as $k) {
+        q('INSERT INTO jadwal_kelas (jadwal_id, kelas_id) VALUES (?, ?)', [$jadwalId, $k]);
+    }
+};
+
+if (is_post()) {
+    if ($action === 'save') {
+        $id = input_int('id');
+        $data = [
+            'ujian_id'    => $uid,
+            'mapel_id'    => input_int('mapel_id'),
+            'tanggal'     => (string)input('tanggal'),
+            'sesi'        => max(1, input_int('sesi', 1)),
+            'jam_mulai'   => (string)input('jam_mulai'),
+            'jam_selesai' => (string)input('jam_selesai'),
+            'keterangan'  => nn(input('keterangan')),
+        ];
+        $kelasIds = input_arr('kelas_ids');
+        $err = null;
+        if (!$data['mapel_id'] || !$data['tanggal'] || !$data['jam_mulai'] || !$data['jam_selesai']) {
+            $err = L('mapel') . ', tanggal dan jam wajib diisi.';
+        } elseif ($data['jam_selesai'] <= $data['jam_mulai']) {
+            $err = 'Jam selesai harus setelah jam mulai.';
+        } elseif (!$kelasIds) {
+            $err = 'Pilih minimal satu ' . strtolower(L('kelas')) . ' peserta.';
+        }
+        if ($err) {
+            flash('danger', e($err));
+            redirect(url('jadwal', ['a' => 'form', 'id' => $id]));
+        }
+        db()->beginTransaction();
+        if ($id) {
+            db_update('jadwal', $data, 'id = ? AND ujian_id = ?', [$id, $uid]);
+        } else {
+            $id = db_insert('jadwal', $data);
+        }
+        $saveKelas($id, $kelasIds);
+        db()->commit();
+        flash('success', 'Jadwal disimpan.');
+        if (input('lagi')) {
+            redirect(url('jadwal', ['a' => 'form', 'copy' => $id]));
+        }
+        redirect(url('jadwal'));
+    }
+    if ($action === 'delete') {
+        $single = input_int('id');
+        $ids = array_filter(array_map('intval', $single ? [$single] : input_arr('ids')));
+        if ($ids) {
+            q('DELETE FROM jadwal WHERE ujian_id = ? AND id IN (' . in_ph($ids) . ')', array_merge([$uid], $ids));
+            flash('success', count($ids) . ' jadwal dihapus.');
+        }
+        redirect(url('jadwal'));
+    }
+    if ($action === 'import') {
+        try {
+            if (empty($_FILES['file']['tmp_name']) || !is_uploaded_file($_FILES['file']['tmp_name'])) {
+                throw new RuntimeException('Pilih file yang akan diimpor.');
+            }
+            $data = rows_assoc(read_spreadsheet($_FILES['file']['tmp_name'], $_FILES['file']['name']));
+            $ok = 0;
+            $err = [];
+            db()->beginTransaction();
+            foreach ($data as $i => $r) {
+                $baris = 'Baris ' . ($i + 2) . ': ';
+                $tgl = parse_tanggal($r['tanggal'] ?? '');
+                $mapelTxt = trim((string)($r['mapel'] ?? $r['mata_pelajaran'] ?? $r['mata_kuliah'] ?? ''));
+                $jm = preg_replace('/\./', ':', trim((string)($r['jam_mulai'] ?? '')));
+                $js = preg_replace('/\./', ':', trim((string)($r['jam_selesai'] ?? '')));
+                // jam dari Excel bisa berupa pecahan hari
+                foreach ([&$jm, &$js] as &$jj) {
+                    if (is_numeric($jj) && (float)$jj < 1) {
+                        $mins = (int)round((float)$jj * 1440);
+                        $jj = sprintf('%02d:%02d', intdiv($mins, 60), $mins % 60);
+                    }
+                }
+                unset($jj);
+                if (!$tgl || $mapelTxt === '' || !preg_match('/^\d{1,2}:\d{2}/', $jm) || !preg_match('/^\d{1,2}:\d{2}/', $js)) {
+                    $err[] = $baris . 'tanggal/mapel/jam tidak valid';
+                    continue;
+                }
+                $mid = val('SELECT id FROM mapel WHERE kode = ? OR nama = ? LIMIT 1', [$mapelTxt, $mapelTxt]);
+                if (!$mid) {
+                    $mid = db_insert('mapel', ['nama' => $mapelTxt]);
+                }
+                $kIds = [];
+                foreach (preg_split('/[,;|]/', (string)($r['kelas'] ?? '')) as $kt) {
+                    $kt = trim($kt);
+                    if ($kt === '') {
+                        continue;
+                    }
+                    if (strcasecmp($kt, 'semua') === 0) {
+                        $kIds = array_merge($kIds, array_keys($kelasAll));
+                    } elseif (preg_match('/^(tingkat|semester)\s*[: ]\s*(.+)$/i', $kt, $m)) {
+                        foreach ($kelasAll as $kid => $k) {
+                            if ((string)$k['tingkat'] === trim($m[2])) {
+                                $kIds[] = $kid;
+                            }
+                        }
+                    } elseif ($kid = val('SELECT id FROM kelas WHERE nama = ?', [$kt])) {
+                        $kIds[] = (int)$kid;
+                    } else {
+                        $err[] = $baris . 'kelas "' . $kt . '" tidak ditemukan';
+                    }
+                }
+                if (!$kIds) {
+                    $err[] = $baris . 'kelas kosong';
+                    continue;
+                }
+                $jid = db_insert('jadwal', [
+                    'ujian_id' => $uid, 'mapel_id' => $mid, 'tanggal' => $tgl,
+                    'sesi' => max(1, (int)($r['sesi'] ?? 1)), 'jam_mulai' => $jm, 'jam_selesai' => $js,
+                    'keterangan' => nn($r['keterangan'] ?? ''),
+                ]);
+                $saveKelas($jid, $kIds);
+                $ok++;
+            }
+            db()->commit();
+            flash($err ? 'warning' : 'success', "<b>$ok</b> jadwal diimpor." . ($err ? '<br><small>' . e(implode(' | ', array_slice($err, 0, 10))) . '</small>' : ''));
+        } catch (Throwable $ex) {
+            if (db()->inTransaction()) {
+                db()->rollBack();
+            }
+            flash('danger', 'Impor gagal: ' . e($ex->getMessage()));
+        }
+        redirect(url('jadwal'));
+    }
+}
+
+if ($action === 'template') {
+    $contohKelas = $kelasAll ? reset($kelasAll)['nama'] : 'X-1';
+    send_csv('template_jadwal.csv', ['tanggal', 'sesi', 'jam_mulai', 'jam_selesai', 'mapel', 'kelas', 'keterangan'], [
+        [date('Y-m-d'), '1', '07:30', '09:30', 'Matematika', 'tingkat:10', ''],
+        [date('Y-m-d'), '2', '10:00', '12:00', 'Bahasa Indonesia', $contohKelas . ', ' . $contohKelas, ''],
+    ]);
+}
+
+if ($action === 'form') {
+    $id = input_int('id');
+    $copy = input_int('copy');
+    $j = $id ? jadwal_get($id) : ($copy ? jadwal_get($copy) : null);
+    if ($j && $copy) {
+        // salin: kosongkan mapel agar dipilih ulang, sesi berikutnya
+        $j['mapel_id'] = null;
+    }
+    $title = $id ? 'Ubah Jadwal' : 'Tambah Jadwal';
+    $sel = $j['kelas_ids'] ?? [];
+    $tingkatList = array_values(array_unique(array_filter(array_map(fn($k) => (string)$k['tingkat'], $kelasAll), 'strlen')));
+    ?>
+    <div class="page-head"><h1><i class="bi bi-calendar-week"></i> <?= e($title) ?></h1><a href="<?= e(url('jadwal')) ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Kembali</a></div>
+    <?php if (!$mapelList): ?><div class="alert alert-warning">Belum ada data <?= e(L('mapel')) ?>. <a href="<?= e(url('mapel', ['a' => 'form'])) ?>">Tambahkan dahulu</a>.</div><?php endif; ?>
+    <div class="card" style="max-width:900px"><div class="card-body">
+    <form method="post" action="<?= e(url('jadwal', ['a' => 'save'])) ?>"><?= csrf_field() ?>
+      <input type="hidden" name="id" value="<?= (int)$id ?>">
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label"><?= e(L('mapel')) ?> <span class="text-danger">*</span></label><select name="mapel_id" class="form-select" required><?= options($mapelList, $j['mapel_id'] ?? '', '- pilih -') ?></select></div>
+        <div class="col-md-3"><label class="form-label">Tanggal <span class="text-danger">*</span></label><input type="date" name="tanggal" class="form-control" value="<?= e($j['tanggal'] ?? $ua['tgl_mulai'] ?? '') ?>" min="<?= e($ua['tgl_mulai'] ?? '') ?>" required></div>
+        <div class="col-md-3"><label class="form-label">Sesi</label><input type="number" name="sesi" min="1" max="20" class="form-control" value="<?= e($j['sesi'] ?? 1) ?>"></div>
+        <div class="col-md-3"><label class="form-label">Jam Mulai <span class="text-danger">*</span></label><input type="time" name="jam_mulai" class="form-control" value="<?= e(jam($j['jam_mulai'] ?? '07:30')) ?>" required></div>
+        <div class="col-md-3"><label class="form-label">Jam Selesai <span class="text-danger">*</span></label><input type="time" name="jam_selesai" class="form-control" value="<?= e(jam($j['jam_selesai'] ?? '09:30')) ?>" required></div>
+        <div class="col-md-6"><label class="form-label">Keterangan</label><input name="keterangan" class="form-control" value="<?= e($j['keterangan'] ?? '') ?>"></div>
+        <div class="col-12">
+          <label class="form-label"><?= e(L('kelas')) ?> peserta <span class="text-danger">*</span></label>
+          <div class="mb-2 small">
+            Pilih cepat:
+            <?php foreach ($tingkatList as $t): ?><button class="btn btn-sm btn-outline-secondary py-0" data-pick-tingkat="<?= e($t) ?>" data-target=".kelas-cb"><?= e(L('tingkat') . ' ' . $t) ?></button> <?php endforeach; ?>
+            <label class="ms-2"><input type="checkbox" class="form-check-input" data-check-all=".kelas-cb"> semua</label>
+          </div>
+          <div class="checklist row g-1 mx-0">
+            <?php foreach ($kelasAll as $kid => $k): ?>
+              <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input kelas-cb" type="checkbox" name="kelas_ids[]" value="<?= $kid ?>" data-tingkat="<?= e($k['tingkat']) ?>" id="k<?= $kid ?>" <?= in_array($kid, $sel, true) ? 'checked' : '' ?>><label class="form-check-label" for="k<?= $kid ?>"><?= e($k['nama']) ?></label></div></div>
+            <?php endforeach; ?>
+            <?php if (!$kelasAll): ?><div class="text-muted small">Belum ada data <?= e(strtolower(L('kelas'))) ?>.</div><?php endif; ?>
+          </div>
+        </div>
+      </div>
+      <div class="mt-3">
+        <button class="btn btn-primary"><i class="bi bi-save"></i> Simpan</button>
+        <button class="btn btn-outline-primary" name="lagi" value="1"><i class="bi bi-plus"></i> Simpan &amp; Tambah (salin isian)</button>
+      </div>
+    </form>
+    </div></div>
+    <?php
+    return;
+}
+
+$list = jadwal_list($uid);
+// jumlah peserta & ruang per jadwal
+foreach ($list as &$j) {
+    [$c, $p] = jadwal_peserta_cond($j);
+    $agg = row("SELECT COUNT(*) n, COUNT(DISTINCT pn.ruang_id) r FROM penempatan pn JOIN peserta p ON p.id = pn.peserta_id WHERE $c", $p);
+    $j['jml'] = (int)$agg['n'];
+    $j['jml_ruang'] = (int)$agg['r'];
+    $kids = $j['kelas_ids'] ?: [0];
+    $j['jml_total'] = (int)val('SELECT COUNT(*) FROM peserta WHERE kelas_id IN (' . in_ph($kids) . ')', $kids);
+}
+unset($j);
+$byDate = [];
+foreach ($list as $j) {
+    $byDate[$j['tanggal']][] = $j;
+}
+?>
+<div class="page-head">
+  <h1><i class="bi bi-calendar-week"></i> Jadwal Ujian</h1>
+  <a href="<?= e(url('jadwal', ['a' => 'form'])) ?>" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Tambah Jadwal</a>
+  <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#mImport"><i class="bi bi-file-earmark-arrow-up"></i> Impor</button>
+  <a href="<?= e(url('print', ['t' => 'jadwal'])) ?>" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Cetak Jadwal</a>
+</div>
+<form method="post" action="<?= e(url('jadwal', ['a' => 'delete'])) ?>"><?= csrf_field() ?>
+<?php foreach ($byDate as $tgl => $items): ?>
+  <div class="card mb-3">
+    <div class="card-header bg-white fw-semibold"><i class="bi bi-calendar-event"></i> <?= e(tgl_indo($tgl, true)) ?></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead><tr><th style="width:30px"></th><th style="width:70px">Sesi</th><th style="width:120px">Waktu</th><th><?= e(L('mapel')) ?></th><th><?= e(L('kelas')) ?></th><th class="text-center">Peserta (ditempatkan/total)</th><th class="text-center">Ruang</th><th></th></tr></thead>
+        <tbody>
+        <?php foreach ($items as $j): ?>
+          <tr>
+            <td><input type="checkbox" class="form-check-input cb-row" name="ids[]" value="<?= (int)$j['id'] ?>"></td>
+            <td><?= (int)$j['sesi'] ?></td>
+            <td><?= jam($j['jam_mulai']) ?> - <?= jam($j['jam_selesai']) ?></td>
+            <td><b><?= e($j['mapel']) ?></b><?= $j['keterangan'] ? '<br><small class="text-muted">' . e($j['keterangan']) . '</small>' : '' ?></td>
+            <td class="small"><?= e($j['kelas_label']) ?></td>
+            <td class="text-center"><?= $j['jml'] ?> / <?= $j['jml_total'] ?><?= $j['jml'] < $j['jml_total'] ? ' <i class="bi bi-exclamation-triangle text-warning" title="Ada peserta yang belum ditempatkan di ruang"></i>' : '' ?></td>
+            <td class="text-center"><?= $j['jml_ruang'] ?></td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-secondary" title="Salin" href="<?= e(url('jadwal', ['a' => 'form', 'copy' => $j['id']])) ?>"><i class="bi bi-copy"></i></a>
+              <a class="btn btn-sm btn-outline-primary" href="<?= e(url('jadwal', ['a' => 'form', 'id' => $j['id']])) ?>"><i class="bi bi-pencil"></i></a>
+              <button class="btn btn-sm btn-outline-danger" name="id" value="<?= (int)$j['id'] ?>" onclick="return confirm('Hapus jadwal ini? Tugas pengawas & berita acara jadwal ini ikut terhapus.')"><i class="bi bi-trash"></i></button>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<?php endforeach; ?>
+<?php if (!$list): ?><div class="card"><div class="card-body text-center text-muted py-5">Belum ada jadwal untuk kegiatan ini.</div></div><?php else: ?>
+  <button class="btn btn-sm btn-outline-danger" onclick="return confirm('Hapus jadwal yang dipilih?')"><i class="bi bi-trash"></i> Hapus yang dipilih</button>
+<?php endif; ?>
+</form>
+
+<div class="modal fade" id="mImport" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <form method="post" enctype="multipart/form-data" action="<?= e(url('jadwal', ['a' => 'import'])) ?>"><?= csrf_field() ?>
+    <div class="modal-header"><h5 class="modal-title">Impor Jadwal</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body small">
+      <p>Kolom: <code>tanggal, sesi, jam_mulai, jam_selesai, mapel, kelas, keterangan</code>.</p>
+      <ul>
+        <li><code>mapel</code>: kode atau nama <?= e(strtolower(L('mapel'))) ?> (dibuat otomatis bila belum ada).</li>
+        <li><code>kelas</code>: nama <?= e(strtolower(L('kelas'))) ?> dipisah koma, atau <code>tingkat:10</code>, atau <code>semua</code>.</li>
+      </ul>
+      <a href="<?= e(url('jadwal', ['a' => 'template'])) ?>" class="btn btn-sm btn-outline-success mb-3"><i class="bi bi-download"></i> Unduh template</a>
+      <input type="file" name="file" class="form-control" accept=".xlsx,.csv" required>
+    </div>
+    <div class="modal-footer"><button class="btn btn-success"><i class="bi bi-upload"></i> Impor</button></div>
+  </form>
+</div></div></div>

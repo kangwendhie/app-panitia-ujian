@@ -23,6 +23,7 @@ Dapat dipakai di **SD/MI, SMP/MTs, SMA/MA, SMK, dan Perguruan Tinggi**. Istilah 
 | **Kegiatan Ujian** *(Admin)* | PTS/PAS/SAS/US/UTS/UAS, dan lain-lain. Satu kegiatan aktif; jadwal dan penempatan bisa disalin dari kegiatan lain |
 | **Portal Peserta** (`peserta.php`) | Peserta login dengan akun ujiannya, lalu membuka naskah soal dengan token dari pengawas ruangnya. Soal ditampilkan di browser dengan watermark nomor dan nama peserta serta hitung mundur waktu |
 | **Portal Pengawas** (`pengawas.php`) | Pengawas melihat ruang tugasnya hari ini, token ruang, dan status peserta (belum login, sudah login, sudah membuka soal) |
+| **Aplikasi terpasang (PWA)** | Aplikasi panitia, portal peserta, dan portal pengawas bisa dipasang di HP, tablet, atau komputer seperti aplikasi biasa: ikon sendiri di layar utama, terbuka tanpa bilah alamat, dan menampilkan halaman *Tidak ada koneksi* bila jaringan putus |
 | **Pengguna** *(Admin)* | Role **Admin** dan **Panitia** |
 | **Pengaturan** *(Admin)* | Jenjang, identitas instansi, kop surat dan dua logo, penandatangan (pimpinan dan ketua panitia), gambar tanda tangan, ukuran kertas, opsi kartu, batas unggah soal, jendela waktu soal dan masa berlaku token |
 | **Data & Reset** *(Admin)* | Backup dan pemulihan (.sql), hapus data per bagian |
@@ -49,6 +50,7 @@ Aplikasi memakai `.htaccess` (Apache 2.4) untuk menutup akses ke folder `app/`, 
 ```nginx
 location ~ ^/(app|config|storage)/ { deny all; }
 location ~* ^/uploads/.*\.(php|phtml|phar)$ { deny all; }
+location ~ ^/(sw\.js|offline\.html)$ { add_header Cache-Control "no-cache"; }
 ```
 
 ## Alur kerja singkat
@@ -106,13 +108,29 @@ Aturan yang berlaku:
 
 Keterbatasan yang perlu diketahui: aplikasi ini **membagikan naskah soal**, bukan aplikasi ujian dengan lembar jawaban daring. Peserta tetap bisa memotret layar; watermark membantu menelusuri sumber kebocoran. Password akun pengawas dan peserta disimpan apa adanya (tidak di-hash) agar bisa dicetak di kartu/slip, jadi jangan pakai password yang sama dengan akun lain.
 
+### Memasang sebagai aplikasi (PWA)
+
+Ada tiga aplikasi yang bisa dipasang terpisah, masing-masing dengan ikon berbeda:
+
+| Aplikasi | Dipasang dari | Ikon |
+|---|---|---|
+| Panitia Ujian | halaman login atau aplikasi panitia | biru, topi wisuda |
+| Ujian Peserta | `peserta.php` | hijau, lembar soal |
+| Pengawas Ujian | `pengawas.php` | oranye, kunci |
+
+- **Android / Chrome / Edge (termasuk komputer)**: klik tombol **Pasang aplikasi** yang muncul di bilah atas (atau ikon pasang di bilah alamat browser).
+- **iPhone / iPad**: buka di **Safari**, ketuk **Bagikan**, lalu **Tambahkan ke Layar Utama**. Tombol *Pasang aplikasi* menampilkan petunjuk ini.
+- Syarat: situs harus memakai **HTTPS** (di aaPanel: **Website → Situs → SSL → Let's Encrypt**, lalu aktifkan *Force HTTPS*). Tanpa HTTPS, aplikasi tetap bisa dipakai di browser tetapi tidak bisa dipasang.
+
+Data ujian **tidak disimpan di perangkat**. Service worker (`sw.js`) hanya menyimpan berkas tampilan (CSS, JS, ikon) agar aplikasi lebih cepat dibuka; semua halaman, data, dan naskah soal selalu diambil dari server, sehingga aman dipakai di perangkat bersama. Karena itu aplikasi tetap membutuhkan koneksi ke server.
+
 ### Sesi
 
 Jika ruang tidak cukup untuk semua peserta sekaligus (umum pada ujian berbasis komputer), centang **"Bagi ke dalam beberapa sesi"** saat membagi ruangan. Peserta sesi 1 hanya muncul di daftar hadir jadwal sesi 1, peserta sesi 2 di jadwal sesi 2, dan seterusnya. Peserta tanpa sesi ikut di semua jadwal.
 
 ## Pembaruan dari versi sebelumnya
 
-Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`). Struktur database diperbarui otomatis saat aplikasi pertama kali dibuka; tidak perlu menjalankan installer lagi. Versi 1.2 menambah tabel `token_ujian`, `akses_soal`, `percobaan_login` serta kolom akun di tabel `pengawas`.
+Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`). Struktur database diperbarui otomatis saat aplikasi pertama kali dibuka; tidak perlu menjalankan installer lagi. Versi 1.3 menambah dukungan PWA tanpa perubahan database. Versi 1.2 menambah tabel `token_ujian`, `akses_soal`, `percobaan_login` serta kolom akun di tabel `pengawas`.
 
 ## Struktur folder
 
@@ -120,6 +138,9 @@ Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`
 index.php          front controller (semua halaman: index.php?p=...)
 peserta.php        portal peserta (buka soal dengan token)
 pengawas.php       portal pengawas (token ruang & pemantauan)
+manifest.php       manifest PWA (manifest.php?app=panitia|peserta|pengawas)
+sw.js              service worker PWA (hanya menyimpan aset statis)
+offline.html       halaman saat koneksi terputus
 install.php        installer (hapus setelah dipakai)
 app/               kode aplikasi (tidak bisa diakses dari web)
   modules/         halaman aplikasi
@@ -130,7 +151,7 @@ app/               kode aplikasi (tidak bisa diakses dari web)
 config/            config.php (dibuat installer)
 storage/           log kesalahan, penanda instalasi, berkas soal (storage/soal/)
 uploads/           foto peserta, logo, tanda tangan
-assets/            CSS, JS, Bootstrap, Bootstrap Icons, pdf.js
+assets/            CSS, JS, ikon aplikasi, Bootstrap, Bootstrap Icons, pdf.js
 ```
 
 ## Keamanan

@@ -59,7 +59,12 @@ CREATE TABLE IF NOT EXISTS pengawas (
   nama VARCHAR(150) NOT NULL,
   nip VARCHAR(40) NULL,
   jabatan VARCHAR(100) NULL,
-  hp VARCHAR(30) NULL
+  hp VARCHAR(30) NULL,
+  username VARCHAR(60) NULL,
+  password_akses VARCHAR(60) NULL,
+  sesi_login VARCHAR(64) NULL,
+  last_login DATETIME NULL,
+  UNIQUE KEY uk_pengawas_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS peserta (
@@ -75,6 +80,8 @@ CREATE TABLE IF NOT EXISTS peserta (
   username VARCHAR(60) NULL,
   password_ujian VARCHAR(60) NULL,
   foto VARCHAR(150) NULL,
+  sesi_login VARCHAR(64) NULL,
+  last_login DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uk_nomor_peserta (nomor_peserta),
   KEY idx_peserta_kelas (kelas_id),
@@ -91,6 +98,7 @@ CREATE TABLE IF NOT EXISTS jadwal (
   jam_selesai TIME NOT NULL,
   keterangan VARCHAR(255) NULL,
   soal_kunci TINYINT(1) NOT NULL DEFAULT 0,
+  soal_rilis TINYINT(1) NOT NULL DEFAULT 0,
   KEY idx_jadwal_ujian (ujian_id, tanggal),
   CONSTRAINT fk_jadwal_ujian FOREIGN KEY (ujian_id) REFERENCES ujian(id) ON DELETE CASCADE,
   CONSTRAINT fk_jadwal_mapel FOREIGN KEY (mapel_id) REFERENCES mapel(id) ON DELETE CASCADE
@@ -159,4 +167,36 @@ CREATE TABLE IF NOT EXISTS soal (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_soal_jadwal (jadwal_id),
   CONSTRAINT fk_soal_jadwal FOREIGN KEY (jadwal_id) REFERENCES jadwal(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS token_ujian (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  jadwal_id INT UNSIGNED NOT NULL,
+  ruang_id INT UNSIGNED NOT NULL,
+  token VARCHAR(12) NOT NULL,
+  dibuat_at DATETIME NOT NULL,
+  berlaku_sampai DATETIME NULL,
+  dibuat_oleh VARCHAR(150) NULL,
+  UNIQUE KEY uk_token (jadwal_id, ruang_id),
+  CONSTRAINT fk_tk_jadwal FOREIGN KEY (jadwal_id) REFERENCES jadwal(id) ON DELETE CASCADE,
+  CONSTRAINT fk_tk_ruang FOREIGN KEY (ruang_id) REFERENCES ruang(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS akses_soal (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  jadwal_id INT UNSIGNED NOT NULL,
+  peserta_id INT UNSIGNED NOT NULL,
+  ruang_id INT UNSIGNED NULL,
+  dibuka_at DATETIME NOT NULL,
+  ip VARCHAR(45) NULL,
+  perangkat VARCHAR(255) NULL,
+  UNIQUE KEY uk_akses (jadwal_id, peserta_id),
+  CONSTRAINT fk_as_jadwal FOREIGN KEY (jadwal_id) REFERENCES jadwal(id) ON DELETE CASCADE,
+  CONSTRAINT fk_as_peserta FOREIGN KEY (peserta_id) REFERENCES peserta(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS percobaan_login (
+  kunci VARCHAR(150) NOT NULL PRIMARY KEY,
+  jumlah INT UNSIGNED NOT NULL DEFAULT 0,
+  terakhir DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

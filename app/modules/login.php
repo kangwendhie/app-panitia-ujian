@@ -48,6 +48,11 @@ $logo = upload_url('logo', setting('logo'));
       </div>
       <button class="btn btn-primary w-100"><i class="bi bi-box-arrow-in-right"></i> Masuk</button>
     </form>
+    <hr>
+    <div class="d-flex gap-2 small">
+      <a href="peserta.php" class="btn btn-sm btn-outline-secondary flex-fill"><i class="bi bi-person"></i> Portal Peserta</a>
+      <a href="pengawas.php" class="btn btn-sm btn-outline-secondary flex-fill"><i class="bi bi-person-badge"></i> Portal Pengawas</a>
+    </div>
   </div>
 </div>
 </body>

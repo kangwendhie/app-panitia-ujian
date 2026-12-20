@@ -88,10 +88,24 @@ if (is_post()) {
         } elseif ($kunci && !val("SELECT COUNT(*) FROM soal WHERE jadwal_id = ? AND jenis = 'naskah'", [$j['id']])) {
             flash('warning', 'Unggah naskah soal terlebih dahulu sebelum mengunci.');
         } else {
-            db_update('jadwal', ['soal_kunci' => $kunci], 'id = ?', [$j['id']]);
-            flash('success', $kunci ? 'Soal dikunci (final). Berkas tidak dapat diubah atau dihapus.' : 'Kunci soal dibuka.');
+            // Membuka kunci otomatis menarik distribusi ke peserta.
+            db_update('jadwal', $kunci ? ['soal_kunci' => 1] : ['soal_kunci' => 0, 'soal_rilis' => 0], 'id = ?', [$j['id']]);
+            flash('success', $kunci ? 'Soal dikunci (final). Berkas tidak dapat diubah atau dihapus.' : 'Kunci soal dibuka. Distribusi ke peserta (bila ada) ikut ditarik.');
         }
         redirect(url('soal', ['a' => 'kelola', 'id' => $j['id']]));
+    }
+    if ($action === 'rilis') {
+        $j = $ambilJadwal(input_int('jadwal_id'));
+        $rilis = input_int('rilis') ? 1 : 0;
+        if ($rilis && !$j['soal_kunci']) {
+            flash('warning', 'Kunci soal sebagai final terlebih dahulu sebelum didistribusikan.');
+        } else {
+            db_update('jadwal', ['soal_rilis' => $rilis], 'id = ?', [$j['id']]);
+            flash('success', $rilis
+                ? 'Naskah soal didistribusikan. Peserta dapat membukanya di portal peserta saat ujian berlangsung dengan token dari pengawas ruang.'
+                : 'Distribusi ditarik. Peserta tidak dapat lagi membuka naskah soal ini.');
+        }
+        redirect(input('back') === 'index' ? url('soal', ['tgl' => $j['tanggal']]) : url('soal', ['a' => 'kelola', 'id' => $j['id']]));
     }
 }
 
@@ -188,6 +202,22 @@ if ($action === 'kelola') {
         <?php endif; ?>
       </div>
     </div></div>
+    <?php $nNaskah = count(array_filter($berkas, fn($b) => $b['jenis'] === 'naskah')); ?>
+    <div class="card mb-3 border-<?= $j['soal_rilis'] ? 'success' : 'secondary-subtle' ?>"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
+      <div class="me-auto">
+        <div class="fw-semibold"><i class="bi bi-send"></i> Distribusi ke peserta (ujian berbasis token)
+          <?= $j['soal_rilis'] ? '<span class="badge text-bg-success ms-1">Didistribusikan</span>' : '<span class="badge text-bg-secondary ms-1">Belum didistribusikan</span>' ?></div>
+        <div class="small text-muted">Hanya berkas berjenis <b>Naskah Soal</b> (<?= $nNaskah ?> berkas) yang dapat dibuka peserta di portal peserta, dan hanya selama ujian berlangsung setelah memasukkan token dari pengawas ruang. Kunci jawaban, kisi-kisi, dan berkas lain tidak pernah dikirim ke peserta.</div>
+      </div>
+      <?php if ($j['soal_rilis']): ?>
+        <a href="<?= e(url('pantau', ['tgl' => $j['tanggal']])) ?>" class="btn btn-sm btn-outline-primary"><i class="bi bi-display"></i> Pantau</a>
+        <form method="post" action="<?= e(url('soal', ['a' => 'rilis'])) ?>" class="d-inline" data-confirm="Tarik distribusi? Peserta tidak dapat lagi membuka naskah soal ini."><?= csrf_field() ?><input type="hidden" name="jadwal_id" value="<?= (int)$j['id'] ?>"><input type="hidden" name="rilis" value="0"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Tarik distribusi</button></form>
+      <?php elseif ($kunci): ?>
+        <form method="post" action="<?= e(url('soal', ['a' => 'rilis'])) ?>" class="d-inline" data-confirm="Distribusikan naskah soal ke peserta? Peserta baru dapat membukanya saat ujian berlangsung dengan token dari pengawas."><?= csrf_field() ?><input type="hidden" name="jadwal_id" value="<?= (int)$j['id'] ?>"><input type="hidden" name="rilis" value="1"><button class="btn btn-sm btn-primary"><i class="bi bi-send"></i> Distribusikan ke peserta</button></form>
+      <?php else: ?>
+        <span class="small text-muted"><i class="bi bi-info-circle"></i> Kunci soal sebagai final untuk dapat mendistribusikan.</span>
+      <?php endif; ?>
+    </div></div>
     <div class="row g-3">
       <div class="col-lg-<?= $kunci ? '12' : '8' ?>"><div class="card"><div class="card-body">
         <h6>Berkas</h6>
@@ -256,6 +286,7 @@ $jadwal = array_values(array_filter($jadwal, function ($j) use ($fStatus, $hitun
         'belum'  => !$n,
         'sudah'  => $n,
         'kunci'  => (int)$j['soal_kunci'] === 1,
+        'rilis'  => (int)$j['soal_rilis'] === 1,
         default  => true,
     };
 }));
@@ -282,7 +313,7 @@ foreach ($jadwal as $j) {
 <form class="row g-2 mb-3" method="get">
   <input type="hidden" name="p" value="soal">
   <div class="col-auto"><select name="tgl" class="form-select form-select-sm" onchange="this.form.submit()"><?= options(array_combine($tanggalList, array_map(fn($t) => tgl_indo($t, true), $tanggalList)) ?: [], $fTgl, 'Semua tanggal') ?></select></div>
-  <div class="col-auto"><select name="status" class="form-select form-select-sm" onchange="this.form.submit()"><?= options(['belum' => 'Belum ada naskah soal', 'sudah' => 'Sudah ada naskah soal', 'kunci' => 'Sudah dikunci'], $fStatus, 'Semua status') ?></select></div>
+  <div class="col-auto"><select name="status" class="form-select form-select-sm" onchange="this.form.submit()"><?= options(['belum' => 'Belum ada naskah soal', 'sudah' => 'Sudah ada naskah soal', 'kunci' => 'Sudah dikunci', 'rilis' => 'Sudah didistribusikan'], $fStatus, 'Semua status') ?></select></div>
 </form>
 <?php foreach ($byDate as $tgl => $items): ?>
   <div class="card mb-3">
@@ -296,7 +327,8 @@ foreach ($jadwal as $j) {
           <td><b><?= e($j['mapel']) ?></b></td>
           <td class="small"><?= e($j['kelas_label']) ?></td>
           <td class="small"><?php foreach ($h as $jn => $n): ?><span class="badge text-bg-<?= $jn === 'naskah' ? 'primary' : 'light border' ?> me-1"><?= e($jenisList[$jn] ?? $jn) ?>: <?= $n ?></span><?php endforeach; ?><?= $h ? '' : '<span class="text-muted">-</span>' ?></td>
-          <td><?php if ($j['soal_kunci']): ?><span class="badge text-bg-success"><i class="bi bi-lock-fill"></i> Final</span>
+          <td><?php if ($j['soal_rilis']): ?><span class="badge text-bg-primary"><i class="bi bi-send-check"></i> Didistribusikan</span>
+            <?php elseif ($j['soal_kunci']): ?><span class="badge text-bg-success"><i class="bi bi-lock-fill"></i> Final</span>
             <?php elseif (!empty($h['naskah'])): ?><span class="badge text-bg-info">Terunggah</span>
             <?php else: ?><span class="badge text-bg-warning">Belum ada soal</span><?php endif; ?></td>
           <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="<?= e(url('soal', ['a' => 'kelola', 'id' => $j['id']])) ?>"><i class="bi bi-<?= $j['soal_kunci'] ? 'folder2-open' : 'cloud-upload' ?>"></i> <?= $j['soal_kunci'] ? 'Lihat' : 'Kelola' ?></a></td>

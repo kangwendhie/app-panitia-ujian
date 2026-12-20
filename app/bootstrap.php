@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
 define('APP_NAME', 'Aplikasi Panitia Ujian');
-define('APP_VERSION', '1.1.0');
+define('APP_VERSION', '1.2.0');
 
 $configFile = APP_ROOT . '/config/config.php';
 if (!is_file($configFile)) {
@@ -29,10 +29,12 @@ require APP_ROOT . '/app/auth.php';
 require APP_ROOT . '/app/exam.php';
 require APP_ROOT . '/app/migrate.php';
 require APP_ROOT . '/app/soal.php';
+require APP_ROOT . '/app/cbt.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
-    session_name('PANITIAUJIAN');
+    // tiap portal (panitia, peserta, pengawas) memakai sesi terpisah
+    session_name(defined('APP_SESSION') ? APP_SESSION : 'PANITIAUJIAN');
     session_set_cookie_params([
         'lifetime' => 0,
         'path'     => '/',

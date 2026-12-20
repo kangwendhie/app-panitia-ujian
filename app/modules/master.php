@@ -53,13 +53,15 @@ $defs = [
         'title'  => 'Pengawas',
         'icon'   => 'person-badge',
         'order'  => 't.nama',
-        'search' => ['nama', 'nip', 'jabatan'],
-        'unique' => null,
+        'search' => ['nama', 'nip', 'jabatan', 'username'],
+        'unique' => 'username',
         'fields' => [
             'nama'    => ['label' => 'Nama Lengkap (dengan gelar)', 'required' => true],
             'nip'     => ['label' => L('nip')],
             'jabatan' => ['label' => 'Jabatan / Unit / Asal'],
             'hp'      => ['label' => 'No. HP'],
+            'username'       => ['label' => 'Username Portal', 'help' => 'Untuk login di portal pengawas (token ujian). Kosongkan bila tidak perlu.'],
+            'password_akses' => ['label' => 'Password Portal'],
         ],
         'extra'  => [],
     ],
@@ -98,7 +100,15 @@ if (is_post()) {
         $id = input_int('id');
         try {
             $data = $collect($_POST);
-            if ($def['unique']) {
+            if ($page === 'pengawas') {
+                if ($data['username'] !== null && !preg_match('/^[A-Za-z0-9._-]{3,60}$/', $data['username'])) {
+                    throw new RuntimeException('Username hanya boleh huruf, angka, titik, garis bawah, atau strip (3-60 karakter).');
+                }
+                if ($data['username'] !== null && $data['password_akses'] === null) {
+                    $data['password_akses'] = strtolower(token_acak(6));
+                }
+            }
+            if ($def['unique'] && $data[$def['unique']] !== null) {
                 $dup = val("SELECT id FROM `$table` WHERE `{$def['unique']}` = ? AND id <> ?", [$data[$def['unique']], $id]);
                 if ($dup) {
                     throw new RuntimeException($def['fields'][$def['unique']]['label'] . ' "' . e($data[$def['unique']]) . '" sudah digunakan.');
@@ -118,6 +128,36 @@ if (is_post()) {
             flash('danger', e($ex->getMessage()));
             redirect(url($page, ['a' => 'form', 'id' => $id]));
         }
+    }
+    if ($action === 'akun' && $page === 'pengawas') {
+        $semua = input_int('reset') === 1;
+        $dipakai = array_flip(array_map('strtolower', array_filter(array_column(rows('SELECT username FROM pengawas'), 'username'))));
+        $n = 0;
+        foreach (rows('SELECT * FROM pengawas ORDER BY nama') as $g) {
+            $upd = [];
+            if (!$g['username']) {
+                $nama = preg_replace('/,.*$/', '', (string)$g['nama']);
+                $kata = array_values(array_filter(preg_split('/\s+/', $nama), fn($w) => $w !== '' && !str_ends_with($w, '.')));
+                $dasar = strtolower(preg_replace('/[^A-Za-z0-9]/', '', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $kata[0] ?? '') ?: '')) ?: 'pengawas';
+                $dasar = substr($dasar, 0, 20);
+                $u = $dasar;
+                for ($i = 2; isset($dipakai[$u]); $i++) {
+                    $u = $dasar . $i;
+                }
+                $dipakai[$u] = true;
+                $upd['username'] = $u;
+            }
+            if ($semua || !$g['password_akses'] || isset($upd['username'])) {
+                $upd['password_akses'] = strtolower(token_acak(6));
+                $upd['sesi_login'] = null;
+            }
+            if ($upd) {
+                db_update('pengawas', $upd, 'id = ?', [$g['id']]);
+                $n++;
+            }
+        }
+        flash('success', $n ? "Akun portal dibuat/diperbarui untuk $n pengawas. Cetak daftar akun untuk dibagikan." : 'Semua pengawas sudah memiliki akun portal.');
+        redirect(url($page));
     }
     if ($action === 'delete') {
         $single = input_int('id');
@@ -143,6 +183,9 @@ if (is_post()) {
                     $rec = $collect($r);
                     $exist = $def['unique'] ? val("SELECT id FROM `$table` WHERE `{$def['unique']}` = ?", [$rec[$def['unique']]]) : null;
                     if ($exist) {
+                        if ($page === 'pengawas' && $rec['password_akses'] === null) {
+                            unset($rec['password_akses']);
+                        }
                         db_update($table, $rec, 'id = ?', [$exist]);
                         $upd++;
                     } else {
@@ -191,6 +234,7 @@ if ($action === 'form') {
           <div class="mb-3">
             <label class="form-label"><?= e($f['label']) ?><?= !empty($f['required']) ? ' <span class="text-danger">*</span>' : '' ?></label>
             <input type="<?= $f['type'] ?? 'text' ?>" name="<?= $k ?>" class="form-control" value="<?= e($rec[$k] ?? ($f['default'] ?? '')) ?>" <?= !empty($f['required']) ? 'required' : '' ?> <?= !empty($f['datalist']) ? 'list="dl_' . $k . '"' : '' ?>>
+            <?php if (!empty($f['help'])): ?><div class="form-text"><?= e($f['help']) ?></div><?php endif; ?>
             <?php if (!empty($f['datalist'])): ?><datalist id="dl_<?= $k ?>"><?php foreach ($f['datalist'] as $o): ?><option value="<?= e($o) ?>"><?php endforeach; ?></datalist><?php endif; ?>
           </div>
         <?php endforeach; ?>
@@ -223,6 +267,17 @@ $list = rows("SELECT t.* $extraSql FROM `$table` t WHERE $where ORDER BY {$def['
   <a href="<?= e(url($page, ['a' => 'form'])) ?>" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Tambah</a>
   <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#mImport"><i class="bi bi-file-earmark-arrow-up"></i> Impor</button>
   <a href="<?= e(url($page, ['a' => 'export'])) ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download"></i> Ekspor CSV</a>
+  <?php if ($page === 'pengawas'): ?>
+    <div class="dropdown d-inline-block">
+      <button class="btn btn-outline-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-key"></i> Akun Portal</button>
+      <div class="dropdown-menu dropdown-menu-end p-2" style="min-width:280px">
+        <form method="post" action="<?= e(url($page, ['a' => 'akun'])) ?>" class="mb-2"><?= csrf_field() ?><button class="btn btn-sm btn-primary w-100"><i class="bi bi-person-plus"></i> Buat akun yang belum ada</button></form>
+        <form method="post" action="<?= e(url($page, ['a' => 'akun'])) ?>" class="mb-2" data-confirm="Buat password baru untuk SEMUA pengawas? Password lama tidak berlaku lagi."><?= csrf_field() ?><input type="hidden" name="reset" value="1"><button class="btn btn-sm btn-outline-danger w-100"><i class="bi bi-arrow-repeat"></i> Reset semua password</button></form>
+        <a class="btn btn-sm btn-outline-secondary w-100" target="_blank" href="<?= e(url('print', ['t' => 'akun_pengawas'])) ?>"><i class="bi bi-printer"></i> Cetak daftar akun</a>
+        <div class="small text-muted mt-2">Portal pengawas: <?= e(base_url()) ?>pengawas.php</div>
+      </div>
+    </div>
+  <?php endif; ?>
 </div>
 <div class="card">
   <div class="card-body">

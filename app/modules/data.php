@@ -3,7 +3,7 @@
  * Backup & reset data (khusus Admin).
  */
 $title = 'Data & Reset';
-$tables = ['users', 'pengaturan', 'ujian', 'kelas', 'mapel', 'ruang', 'pengawas', 'peserta', 'jadwal', 'jadwal_kelas', 'penempatan', 'jadwal_pengawas', 'berita_acara', 'soal'];
+$tables = ['users', 'pengaturan', 'ujian', 'kelas', 'mapel', 'ruang', 'pengawas', 'peserta', 'jadwal', 'jadwal_kelas', 'penempatan', 'jadwal_pengawas', 'berita_acara', 'soal', 'token_ujian', 'akses_soal'];
 
 if ($action === 'backup') {
     $fn = 'backup_panitia_ujian_' . date('Ymd_His') . '.sql';
@@ -69,12 +69,13 @@ if (is_post()) {
         $map = [
             'berita_acara' => ['berita_acara'],
             'soal'       => ['soal'],
+            'akses'      => ['token_ujian', 'akses_soal', 'percobaan_login'],
             'pengawas_tugas' => ['jadwal_pengawas'],
             'penempatan' => ['penempatan'],
-            'jadwal'     => ['jadwal', 'jadwal_kelas', 'jadwal_pengawas', 'berita_acara', 'soal'],
-            'peserta'    => ['peserta', 'penempatan'],
-            'master'     => ['kelas', 'mapel', 'ruang', 'pengawas'],
-            'ujian'      => ['ujian', 'jadwal', 'jadwal_kelas', 'penempatan', 'jadwal_pengawas', 'berita_acara', 'soal'],
+            'jadwal'     => ['jadwal', 'jadwal_kelas', 'jadwal_pengawas', 'berita_acara', 'soal', 'token_ujian', 'akses_soal'],
+            'peserta'    => ['peserta', 'penempatan', 'akses_soal'],
+            'master'     => ['kelas', 'mapel', 'ruang', 'pengawas', 'token_ujian', 'akses_soal'],
+            'ujian'      => ['ujian', 'jadwal', 'jadwal_kelas', 'penempatan', 'jadwal_pengawas', 'berita_acara', 'soal', 'token_ujian', 'akses_soal'],
         ];
         foreach ($what as $w) {
             foreach ($map[$w] ?? [] as $t) {
@@ -129,6 +130,7 @@ foreach ($tables as $t) {
         <?php foreach ([
             'berita_acara'   => 'Berita acara (semua kegiatan)',
             'soal'           => 'Berkas soal yang diunggah (semua kegiatan)',
+            'akses'          => 'Token ujian & log peserta membuka soal (semua kegiatan)',
             'pengawas_tugas' => 'Penugasan pengawas (semua kegiatan)',
             'penempatan'     => 'Pembagian ruangan (semua kegiatan)',
             'jadwal'         => 'Jadwal ujian beserta berkas soal, tugas pengawas & berita acara',

@@ -68,5 +68,8 @@ $card('peserta_ruang', 'people', 'Daftar Peserta per Ruang', 'Daftar peserta unt
     $sel('ruang', $ruangIsi, 'Semua ruang'), 'primary');
 $card('jadwal', 'calendar-week', 'Jadwal Ujian', 'Jadwal lengkap kegiatan ujian aktif.', '', 'success');
 $card('jadwal_pengawas', 'person-check', 'Jadwal Tugas Pengawas', 'Rekap tugas setiap pengawas (tanggal, waktu, ruang).', '', 'info');
+$card('token', 'key', 'Slip Token Ujian', 'Token per ruang untuk diserahkan kepada pengawas (dibuat otomatis bila belum ada). Bersifat rahasia.',
+    $sel('jadwal', $jadwalOpt, 'Semua jadwal pada tanggal') . $sel('tgl', $tglOpt, 'Hari ini'), 'danger');
+$card('akun_pengawas', 'person-lock', 'Akun Portal Pengawas', 'Slip username & password pengawas untuk portal token ujian.', '', 'secondary');
 ?>
 </div>

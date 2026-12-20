@@ -5,7 +5,8 @@
 $title = 'Pengaturan';
 $keys = ['jenjang', 'nama_instansi', 'npsn', 'akreditasi', 'kop_baris1', 'kop_baris2', 'alamat', 'kota', 'telepon', 'email', 'website',
     'jabatan_pimpinan', 'nama_pimpinan', 'nip_pimpinan', 'nama_ketua', 'nip_ketua',
-    'kertas', 'tanggal_ttd', 'kartu_ttd', 'kartu_akun', 'kartu_catatan', 'soal_maks_mb'];
+    'kertas', 'tanggal_ttd', 'kartu_ttd', 'kartu_akun', 'kartu_catatan', 'soal_maks_mb',
+    'cbt_buka_sebelum', 'cbt_tambahan', 'cbt_token_menit'];
 
 if (is_post()) {
     $data = [];
@@ -17,6 +18,9 @@ if (is_post()) {
     }
     $data['kartu_akun'] = input('kartu_akun') ? '1' : '0';
     $data['soal_maks_mb'] = (string)max(1, min(500, (int)$data['soal_maks_mb'] ?: 20));
+    foreach (['cbt_buka_sebelum', 'cbt_tambahan', 'cbt_token_menit'] as $k) {
+        $data[$k] = (string)max(0, min(600, (int)$data[$k]));
+    }
     try {
         foreach (['logo', 'logo2', 'ttd_ketua'] as $img) {
             if (input('hapus_' . $img)) {
@@ -111,6 +115,18 @@ $img = function (string $k, string $label, string $help) {
       <div class="row g-3 align-items-end">
         <div class="col-md-6"><label class="form-label">Ukuran maksimal per berkas (MB)</label><input type="number" name="soal_maks_mb" class="form-control" min="1" max="500" value="<?= $v('soal_maks_mb', '20') ?>"></div>
         <div class="col-md-6 small text-muted">Batas PHP server: <code>upload_max_filesize</code> = <?= e((string)ini_get('upload_max_filesize')) ?>, <code>post_max_size</code> = <?= e((string)ini_get('post_max_size')) ?>. Batas yang berlaku adalah yang terkecil.</div>
+      </div>
+    </div></div>
+    <div class="card mb-3"><div class="card-body">
+      <h6 class="mb-3"><i class="bi bi-key"></i> Distribusi Soal &amp; Token</h6>
+      <div class="row g-3">
+        <div class="col-md-4"><label class="form-label">Soal dapat dibuka sebelum jam mulai (menit)</label><input type="number" name="cbt_buka_sebelum" class="form-control" min="0" max="600" value="<?= $v('cbt_buka_sebelum', '0') ?>"></div>
+        <div class="col-md-4"><label class="form-label">Tambahan waktu setelah jam selesai (menit)</label><input type="number" name="cbt_tambahan" class="form-control" min="0" max="600" value="<?= $v('cbt_tambahan', '0') ?>"></div>
+        <div class="col-md-4"><label class="form-label">Masa berlaku token (menit)</label><input type="number" name="cbt_token_menit" class="form-control" min="0" max="600" value="<?= $v('cbt_token_menit', '0') ?>"><div class="form-text">0 = berlaku sampai ujian selesai. Bila diisi, token berganti otomatis setelah masa berlakunya habis.</div></div>
+        <div class="col-12 small">
+          Portal peserta: <a href="<?= e(base_url()) ?>peserta.php" target="_blank"><?= e(base_url()) ?>peserta.php</a><br>
+          Portal pengawas: <a href="<?= e(base_url()) ?>pengawas.php" target="_blank"><?= e(base_url()) ?>pengawas.php</a>
+        </div>
       </div>
     </div></div>
   </div>

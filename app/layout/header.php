@@ -14,6 +14,7 @@ $menu = [
     ['#', null, 'Pelaksanaan', null],
     ['jadwal', 'calendar-week', 'Jadwal Ujian', null],
     ['soal', 'file-earmark-arrow-up', 'Unggah Soal', null],
+    ['pantau', 'display', 'Pantau & Token', null],
     ['penempatan', 'grid-3x3-gap', 'Pembagian Ruangan', null],
     ['tugas_pengawas', 'person-check', 'Tugas Pengawas', null],
     ['berita_acara', 'file-earmark-text', 'Berita Acara', null],

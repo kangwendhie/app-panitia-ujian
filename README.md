@@ -14,20 +14,23 @@ Dapat dipakai di **SD/MI, SMP/MTs, SMA/MA, SMK, dan Perguruan Tinggi**. Istilah 
 | **Peserta Ujian** | Tambah/ubah/hapus, foto, impor Excel (.xlsx) atau CSV, ekspor, buat nomor peserta otomatis (awalan, digit, urut ulang per tingkat), buat akun ujian (username/password untuk CBT), pindah kelas massal |
 | **Kelas, Mata Pelajaran/Kuliah, Ruangan, Pengawas** | Data master, bisa diimpor dan diekspor |
 | **Jadwal Ujian** | Tanggal, sesi, jam, mapel, dan kelas peserta (pilih cepat per tingkat). Jadwal bisa disalin dan diimpor |
-| **Unggah Soal** | Berkas soal per jadwal ujian (per mata pelajaran/mata kuliah): naskah soal, kunci jawaban, kisi-kisi, lembar jawaban, lainnya. Format PDF, Word, Excel, PowerPoint, ODT/ODS, RTF, TXT, ZIP/RAR, JPG/PNG. Bisa dikunci sebagai **final**, diunduh satu per satu atau sekaligus dalam ZIP |
+| **Unggah Soal** | Berkas soal per jadwal ujian (per mata pelajaran/mata kuliah): naskah soal, kunci jawaban, kisi-kisi, lembar jawaban, lainnya. Format PDF, Word, Excel, PowerPoint, ODT/ODS, RTF, TXT, ZIP/RAR, JPG/PNG. Bisa dikunci sebagai **final**, diunduh satu per satu atau sekaligus dalam ZIP, dan **didistribusikan ke peserta** |
+| **Pantau & Token** | Token per ruang untuk setiap jadwal, siapa saja yang sudah membuka soal, buat/ganti token semua ruang, reset akses peserta, cetak slip token |
 | **Pembagian Ruangan** | Otomatis: urut per kelas, **silang antar kelas**, urut nomor, urut abjad, atau acak, mengikuti kapasitas ruang, dan bisa dibagi ke beberapa **sesi**. Manual: atur nomor kursi, pindah ruang, keluarkan atau tambah peserta |
 | **Tugas Pengawas** | Pembagian otomatis yang merata tanpa jadwal bentrok, bisa 1 atau 2 pengawas per ruang. Bisa diubah manual, dan pengawas yang bentrok diberi tanda |
 | **Berita Acara** | Isi peserta yang tidak hadir (beserta keterangannya) dan catatan kejadian. Jumlah hadir dihitung otomatis |
 | **Cetak Dokumen** | Kartu peserta (8 per halaman), daftar hadir peserta (tanda tangan zig-zag), berita acara, label sampul soal/LJK, daftar hadir pengawas, label ruangan, label meja (12 per halaman), daftar peserta per ruang, jadwal ujian, jadwal tugas pengawas |
 | **Kegiatan Ujian** *(Admin)* | PTS/PAS/SAS/US/UTS/UAS, dan lain-lain. Satu kegiatan aktif; jadwal dan penempatan bisa disalin dari kegiatan lain |
+| **Portal Peserta** (`peserta.php`) | Peserta login dengan akun ujiannya, lalu membuka naskah soal dengan token dari pengawas ruangnya. Soal ditampilkan di browser dengan watermark nomor dan nama peserta serta hitung mundur waktu |
+| **Portal Pengawas** (`pengawas.php`) | Pengawas melihat ruang tugasnya hari ini, token ruang, dan status peserta (belum login, sudah login, sudah membuka soal) |
 | **Pengguna** *(Admin)* | Role **Admin** dan **Panitia** |
-| **Pengaturan** *(Admin)* | Jenjang, identitas instansi, kop surat dan dua logo, penandatangan (pimpinan dan ketua panitia), gambar tanda tangan, ukuran kertas, opsi kartu |
+| **Pengaturan** *(Admin)* | Jenjang, identitas instansi, kop surat dan dua logo, penandatangan (pimpinan dan ketua panitia), gambar tanda tangan, ukuran kertas, opsi kartu, batas unggah soal, jendela waktu soal dan masa berlaku token |
 | **Data & Reset** *(Admin)* | Backup dan pemulihan (.sql), hapus data per bagian |
 
 ### Hak akses
 
 - **Admin**: semua menu.
-- **Panitia**: data master, peserta, jadwal, pembagian ruangan, tugas pengawas, berita acara, dan cetak. Panitia tidak bisa membuka menu pengguna, pengaturan, kegiatan ujian, maupun backup/reset.
+- **Panitia**: data master, peserta, jadwal, unggah soal, pantau & token, pembagian ruangan, tugas pengawas, berita acara, dan cetak. Panitia tidak bisa membuka menu pengguna, pengaturan, kegiatan ujian, maupun backup/reset.
 
 ## Pemasangan di aaPanel
 
@@ -59,7 +62,8 @@ location ~* ^/uploads/.*\.(php|phtml|phar)$ { deny all; }
 6. **Pembagian Ruangan → Bagi Otomatis**.
 7. **Tugas Pengawas → Atur Otomatis**.
 8. **Cetak Dokumen**.
-9. Saat ujian berlangsung: isi **Berita Acara** per ruang, lalu cetak.
+9. Bila soal dibagikan lewat aplikasi: **Data Pengawas → Akun Portal → Buat akun**, cetak daftar akunnya, lalu di **Unggah Soal** klik **Distribusikan ke peserta**.
+10. Saat ujian berlangsung: pengawas membuat token dan menyampaikannya ke peserta; panitia memantau di **Pantau & Token**. Isi **Berita Acara** per ruang, lalu cetak.
 
 ### Format impor peserta
 
@@ -81,28 +85,52 @@ Kelas yang belum ada akan dibuat otomatis. Peserta dengan nomor peserta atau NIS
 - Ukuran maksimal per berkas diatur di **Pengaturan** (bawaan 20 MB) dan tetap dibatasi oleh `upload_max_filesize`/`post_max_size` PHP.
 - Menghapus jadwal atau kegiatan ujian juga menghapus berkas soalnya.
 
+### Distribusi soal dengan token
+
+Naskah soal yang sudah diunggah bisa dibuka peserta langsung di browser (komputer, laptop, atau HP), tetapi **hanya dengan token yang diberikan pengawas ruang**.
+
+1. **Kunci soal sebagai final**, lalu klik **Distribusikan ke peserta** di halaman soal jadwal tersebut. Hanya berkas berjenis **Naskah Soal** yang dikirim; kunci jawaban, kisi-kisi, dan berkas lain tidak pernah bisa dibuka peserta. Membuka kunci soal otomatis menarik distribusi.
+2. Buat akun pengawas di **Data Pengawas → Akun Portal** (username dari nama, password acak), lalu cetak slipnya. Username/password juga bisa diisi manual atau diimpor.
+3. Saat ujian, pengawas login di `https://domain-anda/pengawas.php`, menekan **Buat token** untuk ruangnya, lalu menuliskan token di papan tulis. Panitia juga bisa membuat token semua ruang di **Pantau & Token** atau mencetak **Slip Token Ujian** (menu Cetak) untuk diserahkan ke pengawas.
+4. Peserta login di `https://domain-anda/peserta.php` dengan username/nomor peserta dan password ujian (dibuat lewat **Peserta → Buat Akun Ujian**, juga tercetak di kartu peserta), memilih mata pelajaran yang sedang berlangsung, memasukkan token, dan soal terbuka.
+
+Aturan yang berlaku:
+
+- Token berbeda untuk setiap ruang dan setiap jadwal. Token ruang lain tidak bisa dipakai.
+- Soal hanya bisa dibuka **selama jam ujian** (bisa diberi kelonggaran di **Pengaturan → Distribusi Soal & Token**: menit sebelum mulai dan tambahan setelah selesai). Setelah waktu habis, soal tertutup otomatis.
+- Masa berlaku token bawaannya sampai ujian selesai. Bila diisi (mis. 15 menit), token berganti otomatis, sehingga peserta yang terlambat perlu token terbaru dari pengawas. Peserta yang sudah membuka soal tidak terpengaruh penggantian token.
+- Satu akun hanya aktif di satu perangkat. Login di perangkat lain mengeluarkan sesi sebelumnya.
+- 5 kali salah token atau password memblokir percobaan selama 5 menit.
+- Pengawas bisa **mereset** peserta (mis. pindah perangkat atau dicurigai berbagi akun); peserta harus login dan memasukkan token lagi.
+- PDF ditampilkan dengan pdf.js disertai watermark nomor dan nama peserta; gambar JPG/PNG ditampilkan langsung; format lain (Word, dll.) diunduh. Gunakan **PDF** agar tampilan sama di semua perangkat.
+
+Keterbatasan yang perlu diketahui: aplikasi ini **membagikan naskah soal**, bukan aplikasi ujian dengan lembar jawaban daring. Peserta tetap bisa memotret layar; watermark membantu menelusuri sumber kebocoran. Password akun pengawas dan peserta disimpan apa adanya (tidak di-hash) agar bisa dicetak di kartu/slip, jadi jangan pakai password yang sama dengan akun lain.
+
 ### Sesi
 
 Jika ruang tidak cukup untuk semua peserta sekaligus (umum pada ujian berbasis komputer), centang **"Bagi ke dalam beberapa sesi"** saat membagi ruangan. Peserta sesi 1 hanya muncul di daftar hadir jadwal sesi 1, peserta sesi 2 di jadwal sesi 2, dan seterusnya. Peserta tanpa sesi ikut di semua jadwal.
 
 ## Pembaruan dari versi sebelumnya
 
-Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`). Struktur database diperbarui otomatis saat aplikasi pertama kali dibuka; tidak perlu menjalankan installer lagi.
+Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`). Struktur database diperbarui otomatis saat aplikasi pertama kali dibuka; tidak perlu menjalankan installer lagi. Versi 1.2 menambah tabel `token_ujian`, `akses_soal`, `percobaan_login` serta kolom akun di tabel `pengawas`.
 
 ## Struktur folder
 
 ```
 index.php          front controller (semua halaman: index.php?p=...)
+peserta.php        portal peserta (buka soal dengan token)
+pengawas.php       portal pengawas (token ruang & pemantauan)
 install.php        installer (hapus setelah dipakai)
 app/               kode aplikasi (tidak bisa diakses dari web)
   modules/         halaman aplikasi
   print/           template dokumen cetak
   layout/          header & footer
+  portal/          tampilan bersama portal peserta & pengawas
   schema.sql       struktur database
 config/            config.php (dibuat installer)
 storage/           log kesalahan, penanda instalasi, berkas soal (storage/soal/)
 uploads/           foto peserta, logo, tanda tangan
-assets/            CSS, JS, Bootstrap, Bootstrap Icons
+assets/            CSS, JS, Bootstrap, Bootstrap Icons, pdf.js
 ```
 
 ## Keamanan
@@ -115,4 +143,4 @@ assets/            CSS, JS, Bootstrap, Bootstrap Icons
 
 ## Lisensi pihak ketiga
 
-Bootstrap 5.3 dan Bootstrap Icons 1.11 (lisensi MIT), lihat `assets/vendor/*/LICENSE`.
+Bootstrap 5.3 dan Bootstrap Icons 1.11 (lisensi MIT), pdf.js 3.11 (lisensi Apache 2.0), lihat `assets/vendor/*/LICENSE`.

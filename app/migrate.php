@@ -5,7 +5,7 @@
  */
 declare(strict_types=1);
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 function column_exists(string $table, string $column): bool
 {
@@ -23,8 +23,23 @@ function migrate(): void
     foreach (array_filter(array_map('trim', explode(';', $schema))) as $stmt) {
         db()->exec($stmt);
     }
-    if (!column_exists('jadwal', 'soal_kunci')) {
-        db()->exec('ALTER TABLE jadwal ADD COLUMN soal_kunci TINYINT(1) NOT NULL DEFAULT 0 AFTER keterangan');
+    $kolom = [
+        ['jadwal', 'soal_kunci', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER keterangan'],
+        ['jadwal', 'soal_rilis', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER soal_kunci'],
+        ['pengawas', 'username', 'VARCHAR(60) NULL'],
+        ['pengawas', 'password_akses', 'VARCHAR(60) NULL'],
+        ['pengawas', 'sesi_login', 'VARCHAR(64) NULL'],
+        ['pengawas', 'last_login', 'DATETIME NULL'],
+        ['peserta', 'sesi_login', 'VARCHAR(64) NULL'],
+        ['peserta', 'last_login', 'DATETIME NULL'],
+    ];
+    foreach ($kolom as [$t, $c, $def]) {
+        if (!column_exists($t, $c)) {
+            db()->exec("ALTER TABLE `$t` ADD COLUMN `$c` $def");
+        }
+    }
+    if (!val("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pengawas' AND INDEX_NAME = 'uk_pengawas_username'")) {
+        db()->exec('ALTER TABLE pengawas ADD UNIQUE KEY uk_pengawas_username (username)');
     }
     q("INSERT INTO pengaturan (kunci, nilai) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE nilai = VALUES(nilai)", [(string)SCHEMA_VERSION]);
 }

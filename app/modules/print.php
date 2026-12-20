@@ -13,6 +13,8 @@ $types = [
     'peserta_ruang'  => 'Daftar Peserta per Ruang',
     'jadwal'         => 'Jadwal Ujian',
     'jadwal_pengawas' => 'Jadwal Tugas Pengawas',
+    'akun_pengawas'  => 'Akun Portal Pengawas',
+    'token'          => 'Slip Token Ujian',
 ];
 $t = (string)($_GET['t'] ?? '');
 if (!isset($types[$t])) {

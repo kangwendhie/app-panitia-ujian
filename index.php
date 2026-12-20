@@ -24,6 +24,7 @@ $routes = [
     'peserta'        => ['role' => null],
     'jadwal'         => ['role' => null],
     'soal'           => ['role' => null],
+    'pantau'         => ['role' => null],
     'penempatan'     => ['role' => null],
     'tugas_pengawas' => ['role' => null],
     'berita_acara'   => ['role' => null],

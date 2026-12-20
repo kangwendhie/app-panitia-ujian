@@ -23,6 +23,10 @@ DirectoryIndex index.php
 </IfModule>
 
 <IfModule mod_headers.c>
+    # service worker & halaman offline harus selalu diperiksa ulang ke server
+    <FilesMatch "^(sw\.js|offline\.html)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"

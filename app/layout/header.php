@@ -30,7 +30,7 @@ $menu = [
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= e(($title ? $title . ' - ' : '') . APP_NAME) ?></title>
+<?= pwa_head('panitia') ?><title><?= e(($title ? $title . ' - ' : '') . APP_NAME) ?></title>
 <link rel="stylesheet" href="<?= asset('assets/vendor/bootstrap/bootstrap.min.css') ?>">
 <link rel="stylesheet" href="<?= asset('assets/vendor/bootstrap-icons/bootstrap-icons.min.css') ?>">
 <link rel="stylesheet" href="<?= asset('assets/css/app.css') ?>">
@@ -67,6 +67,7 @@ $menu = [
           <span class="badge text-bg-warning">Belum ada kegiatan ujian aktif</span>
         <?php endif; ?>
       </div>
+      <?= pwa_install_button('btn btn-sm btn-outline-primary') ?>
       <div class="dropdown">
         <button class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-person-circle"></i> <?= e($u['nama']) ?></button>
         <ul class="dropdown-menu dropdown-menu-end">

@@ -21,7 +21,7 @@ $logo = upload_url('logo', setting('logo'));
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Masuk - <?= e(APP_NAME) ?></title>
+<?= pwa_head('panitia') ?><title>Masuk - <?= e(APP_NAME) ?></title>
 <link rel="stylesheet" href="<?= asset('assets/vendor/bootstrap/bootstrap.min.css') ?>">
 <link rel="stylesheet" href="<?= asset('assets/vendor/bootstrap-icons/bootstrap-icons.min.css') ?>">
 <link rel="stylesheet" href="<?= asset('assets/css/app.css') ?>">
@@ -53,7 +53,9 @@ $logo = upload_url('logo', setting('logo'));
       <a href="peserta.php" class="btn btn-sm btn-outline-secondary flex-fill"><i class="bi bi-person"></i> Portal Peserta</a>
       <a href="pengawas.php" class="btn btn-sm btn-outline-secondary flex-fill"><i class="bi bi-person-badge"></i> Portal Pengawas</a>
     </div>
+    <div class="text-center mt-2"><?= pwa_install_button('btn btn-sm btn-link', true) ?></div>
   </div>
 </div>
+<script src="<?= asset('assets/js/app.js') ?>"></script>
 </body>
 </html>

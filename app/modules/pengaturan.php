@@ -5,7 +5,7 @@
 $title = 'Pengaturan';
 $keys = ['jenjang', 'nama_instansi', 'npsn', 'akreditasi', 'kop_baris1', 'kop_baris2', 'alamat', 'kota', 'telepon', 'email', 'website',
     'jabatan_pimpinan', 'nama_pimpinan', 'nip_pimpinan', 'nama_ketua', 'nip_ketua',
-    'kertas', 'tanggal_ttd', 'kartu_ttd', 'kartu_akun', 'kartu_catatan'];
+    'kertas', 'tanggal_ttd', 'kartu_ttd', 'kartu_akun', 'kartu_catatan', 'soal_maks_mb'];
 
 if (is_post()) {
     $data = [];
@@ -16,6 +16,7 @@ if (is_post()) {
         $data['jenjang'] = 'SMA';
     }
     $data['kartu_akun'] = input('kartu_akun') ? '1' : '0';
+    $data['soal_maks_mb'] = (string)max(1, min(500, (int)$data['soal_maks_mb'] ?: 20));
     try {
         foreach (['logo', 'logo2', 'ttd_ketua'] as $img) {
             if (input('hapus_' . $img)) {
@@ -103,6 +104,13 @@ $img = function (string $k, string $label, string $help) {
         <div class="col-md-6"><label class="form-label">Penandatangan kartu peserta</label><select name="kartu_ttd" class="form-select"><?= options(['ketua' => 'Ketua Panitia', 'pimpinan' => L('pimpinan')], $s['kartu_ttd'] ?? 'ketua') ?></select></div>
         <div class="col-md-6 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="kartu_akun" value="1" id="ka" <?= ($s['kartu_akun'] ?? '1') === '1' ? 'checked' : '' ?>><label class="form-check-label" for="ka">Tampilkan username/password ujian di kartu</label></div></div>
         <div class="col-12"><label class="form-label">Catatan pada kartu peserta</label><input name="kartu_catatan" class="form-control" value="<?= $v('kartu_catatan', 'Kartu ini wajib dibawa selama ujian berlangsung.') ?>"></div>
+      </div>
+    </div></div>
+    <div class="card mb-3"><div class="card-body">
+      <h6 class="mb-3"><i class="bi bi-file-earmark-arrow-up"></i> Unggah Soal</h6>
+      <div class="row g-3 align-items-end">
+        <div class="col-md-6"><label class="form-label">Ukuran maksimal per berkas (MB)</label><input type="number" name="soal_maks_mb" class="form-control" min="1" max="500" value="<?= $v('soal_maks_mb', '20') ?>"></div>
+        <div class="col-md-6 small text-muted">Batas PHP server: <code>upload_max_filesize</code> = <?= e((string)ini_get('upload_max_filesize')) ?>, <code>post_max_size</code> = <?= e((string)ini_get('post_max_size')) ?>. Batas yang berlaku adalah yang terkecil.</div>
       </div>
     </div></div>
   </div>

@@ -14,6 +14,7 @@ Dapat dipakai di **SD/MI, SMP/MTs, SMA/MA, SMK, dan Perguruan Tinggi**. Istilah 
 | **Peserta Ujian** | Tambah/ubah/hapus, foto, impor Excel (.xlsx) atau CSV, ekspor, buat nomor peserta otomatis (awalan, digit, urut ulang per tingkat), buat akun ujian (username/password untuk CBT), pindah kelas massal |
 | **Kelas, Mata Pelajaran/Kuliah, Ruangan, Pengawas** | Data master, bisa diimpor dan diekspor |
 | **Jadwal Ujian** | Tanggal, sesi, jam, mapel, dan kelas peserta (pilih cepat per tingkat). Jadwal bisa disalin dan diimpor |
+| **Unggah Soal** | Berkas soal per jadwal ujian (per mata pelajaran/mata kuliah): naskah soal, kunci jawaban, kisi-kisi, lembar jawaban, lainnya. Format PDF, Word, Excel, PowerPoint, ODT/ODS, RTF, TXT, ZIP/RAR, JPG/PNG. Bisa dikunci sebagai **final**, diunduh satu per satu atau sekaligus dalam ZIP |
 | **Pembagian Ruangan** | Otomatis: urut per kelas, **silang antar kelas**, urut nomor, urut abjad, atau acak, mengikuti kapasitas ruang, dan bisa dibagi ke beberapa **sesi**. Manual: atur nomor kursi, pindah ruang, keluarkan atau tambah peserta |
 | **Tugas Pengawas** | Pembagian otomatis yang merata tanpa jadwal bentrok, bisa 1 atau 2 pengawas per ruang. Bisa diubah manual, dan pengawas yang bentrok diberi tanda |
 | **Berita Acara** | Isi peserta yang tidak hadir (beserta keterangannya) dan catatan kejadian. Jumlah hadir dihitung otomatis |
@@ -34,7 +35,8 @@ Dapat dipakai di **SD/MI, SMP/MTs, SMA/MA, SMK, dan Perguruan Tinggi**. Istilah 
 2. **Buat database**: *Databases → Add database*. Catat nama database, user, dan password-nya.
 3. **Unggah aplikasi**: unggah semua isi repositori ke folder website (mis. `/www/wwwroot/ujian.sekolah.sch.id/`) lewat *Files*, lalu ekstrak.
 4. **Izin folder**: pastikan folder `config/`, `storage/`, `uploads/`, `uploads/foto/`, dan `uploads/logo/` bisa ditulis oleh user `www` (Permission 755, owner `www`).
-5. **Ekstensi PHP**: *App Store → PHP 8.x → Setting → Install extensions*. Pastikan `fileinfo` dan `zip` aktif (zip dipakai untuk impor .xlsx). `pdo_mysql` dan `mbstring` biasanya sudah aktif. Di *Disabled functions* tidak ada fungsi yang perlu dibuka.
+5. **Ekstensi PHP**: *App Store → PHP 8.x → Setting → Install extensions*. Pastikan `fileinfo` dan `zip` aktif (zip dipakai untuk impor .xlsx dan unduh soal dalam ZIP). `pdo_mysql` dan `mbstring` biasanya sudah aktif. Di *Disabled functions* tidak ada fungsi yang perlu dibuka.
+   **Batas unggah**: bawaan PHP hanya 2 MB per berkas. Untuk unggah soal, naikkan di *PHP 8.x → Setting → Configuration*: `upload_max_filesize = 20M` dan `post_max_size = 25M`, lalu *Restart* PHP.
 6. **Jalankan installer**: buka `https://domain-anda/install.php`, isi data database dan akun admin. Centang *data contoh* bila ingin mencoba dengan data latihan.
 7. **Hapus `install.php`** setelah instalasi berhasil.
 8. (Disarankan) Aktifkan SSL di *Website → Site → SSL → Let's Encrypt*.
@@ -53,6 +55,7 @@ location ~* ^/uploads/.*\.(php|phtml|phar)$ { deny all; }
 3. Isi **Kelas, Mata Pelajaran, Ruangan (beserta kapasitas), dan Pengawas**.
 4. **Peserta**: impor dari Excel, lalu klik **Buat Nomor Peserta** (dan **Buat Akun Ujian** bila perlu).
 5. **Jadwal Ujian**: tambahkan jadwal per tanggal, sesi, dan kelas.
+   Lalu di **Unggah Soal**, unggah naskah soal (dan kunci jawaban bila ada) untuk setiap jadwal, kemudian klik **Kunci sebagai final**.
 6. **Pembagian Ruangan → Bagi Otomatis**.
 7. **Tugas Pengawas → Atur Otomatis**.
 8. **Cetak Dokumen**.
@@ -68,9 +71,23 @@ nomor_peserta;nis;nisn;nama;jk;tempat_lahir;tgl_lahir;kelas;tingkat;jurusan;user
 
 Kelas yang belum ada akan dibuat otomatis. Peserta dengan nomor peserta atau NIS/NIM yang sama akan diperbarui, bukan ditambah. Template bisa diunduh dari menu impor.
 
+### Unggah soal
+
+- Soal diunggah **per jadwal**. Satu jadwal adalah satu mata pelajaran/mata kuliah untuk kelas tertentu pada waktu tertentu, sehingga soal Matematika kelas 10 dan kelas 11 bisa dipisah.
+- Satu jadwal bisa punya beberapa berkas (mis. Paket A dan Paket B) dengan jenis: naskah soal, kunci jawaban, kisi-kisi, lembar jawaban, atau lainnya.
+- **Kunci sebagai final**: setelah dikunci, berkas tidak bisa ditambah, diganti, atau dihapus. Admin dan Panitia bisa mengunci, tetapi **hanya Admin yang bisa membuka kunci**.
+- Berkas disimpan di `storage/soal/` dengan nama acak dan **tidak bisa dibuka langsung lewat URL**. Berkas hanya bisa diunduh lewat aplikasi oleh pengguna yang sudah login.
+- **Unduh ZIP** mengumpulkan berkas per tanggal (atau semua tanggal) ke dalam folder `tanggal sesi / mapel - kelas /`, praktis untuk diserahkan ke bagian penggandaan.
+- Ukuran maksimal per berkas diatur di **Pengaturan** (bawaan 20 MB) dan tetap dibatasi oleh `upload_max_filesize`/`post_max_size` PHP.
+- Menghapus jadwal atau kegiatan ujian juga menghapus berkas soalnya.
+
 ### Sesi
 
 Jika ruang tidak cukup untuk semua peserta sekaligus (umum pada ujian berbasis komputer), centang **"Bagi ke dalam beberapa sesi"** saat membagi ruangan. Peserta sesi 1 hanya muncul di daftar hadir jadwal sesi 1, peserta sesi 2 di jadwal sesi 2, dan seterusnya. Peserta tanpa sesi ikut di semua jadwal.
+
+## Pembaruan dari versi sebelumnya
+
+Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`). Struktur database diperbarui otomatis saat aplikasi pertama kali dibuka; tidak perlu menjalankan installer lagi.
 
 ## Struktur folder
 
@@ -83,7 +100,7 @@ app/               kode aplikasi (tidak bisa diakses dari web)
   layout/          header & footer
   schema.sql       struktur database
 config/            config.php (dibuat installer)
-storage/           log kesalahan & penanda instalasi
+storage/           log kesalahan, penanda instalasi, berkas soal (storage/soal/)
 uploads/           foto peserta, logo, tanda tangan
 assets/            CSS, JS, Bootstrap, Bootstrap Icons
 ```
@@ -93,7 +110,7 @@ assets/            CSS, JS, Bootstrap, Bootstrap Icons
 - Password disimpan dengan `password_hash` (bcrypt).
 - Semua formulir dilindungi token CSRF, dan semua query memakai prepared statement.
 - Sesi berakhir setelah 2 jam tanpa aktivitas. Login dikunci 5 menit setelah 5 kali salah.
-- File unggahan diperiksa sebagai gambar dan diberi nama acak.
+- File unggahan diperiksa sebagai gambar dan diberi nama acak. Berkas soal dibatasi ke format dokumen yang diizinkan, ditolak bila isinya skrip, dan disimpan di luar jangkauan web.
 - Untuk menampilkan detail kesalahan saat pemecahan masalah, ubah `'debug' => true` di `config/config.php`. Kembalikan ke `false` setelah selesai.
 
 ## Lisensi pihak ketiga

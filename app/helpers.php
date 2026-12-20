@@ -103,6 +103,11 @@ function csrf_field(): string
 
 function csrf_check(): void
 {
+    // POST melebihi post_max_size: PHP mengosongkan $_POST & $_FILES
+    if (empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        flash('danger', 'Ukuran data yang dikirim terlalu besar (batas server: ' . e((string)ini_get('post_max_size')) . '). Perkecil berkas atau naikkan <code>post_max_size</code> dan <code>upload_max_filesize</code> di pengaturan PHP aaPanel.');
+        back('index.php');
+    }
     $t = $_POST['_token'] ?? '';
     if (!is_string($t) || !hash_equals(csrf_token(), $t)) {
         http_response_code(419);

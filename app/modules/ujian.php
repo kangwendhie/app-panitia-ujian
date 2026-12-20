@@ -63,7 +63,8 @@ if (is_post()) {
     if ($action === 'delete') {
         $id = input_int('id');
         q('DELETE FROM ujian WHERE id = ?', [$id]);
-        flash('success', 'Kegiatan ujian beserta jadwal, penempatan, dan berita acaranya telah dihapus.');
+        soal_bersihkan();
+        flash('success', 'Kegiatan ujian beserta jadwal, berkas soal, penempatan, dan berita acaranya telah dihapus.');
         redirect(url('ujian'));
     }
 }
@@ -129,7 +130,7 @@ $aktif = ujian_aktif();
             <form method="post" action="<?= e(url('ujian', ['a' => 'aktifkan'])) ?>" class="d-inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$u['id'] ?>"><button class="btn btn-sm btn-outline-success"><i class="bi bi-check2-circle"></i> Aktifkan</button></form>
           <?php endif; ?>
           <a class="btn btn-sm btn-outline-primary" href="<?= e(url('ujian', ['a' => 'form', 'id' => $u['id']])) ?>"><i class="bi bi-pencil"></i></a>
-          <form method="post" action="<?= e(url('ujian', ['a' => 'delete'])) ?>" class="d-inline" data-confirm="Hapus kegiatan ini? Semua jadwal, penempatan, tugas pengawas dan berita acara kegiatan ini ikut terhapus."><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$u['id'] ?>"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+          <form method="post" action="<?= e(url('ujian', ['a' => 'delete'])) ?>" class="d-inline" data-confirm="Hapus kegiatan ini? Semua jadwal, berkas soal, penempatan, tugas pengawas dan berita acara kegiatan ini ikut terhapus."><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$u['id'] ?>"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
         </td>
       </tr>
     <?php endforeach; ?>

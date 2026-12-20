@@ -3,7 +3,7 @@
  * Backup & reset data (khusus Admin).
  */
 $title = 'Data & Reset';
-$tables = ['users', 'pengaturan', 'ujian', 'kelas', 'mapel', 'ruang', 'pengawas', 'peserta', 'jadwal', 'jadwal_kelas', 'penempatan', 'jadwal_pengawas', 'berita_acara'];
+$tables = ['users', 'pengaturan', 'ujian', 'kelas', 'mapel', 'ruang', 'pengawas', 'peserta', 'jadwal', 'jadwal_kelas', 'penempatan', 'jadwal_pengawas', 'berita_acara', 'soal'];
 
 if ($action === 'backup') {
     $fn = 'backup_panitia_ujian_' . date('Ymd_His') . '.sql';
@@ -68,12 +68,13 @@ if (is_post()) {
         $done = [];
         $map = [
             'berita_acara' => ['berita_acara'],
+            'soal'       => ['soal'],
             'pengawas_tugas' => ['jadwal_pengawas'],
             'penempatan' => ['penempatan'],
-            'jadwal'     => ['jadwal', 'jadwal_kelas', 'jadwal_pengawas', 'berita_acara'],
+            'jadwal'     => ['jadwal', 'jadwal_kelas', 'jadwal_pengawas', 'berita_acara', 'soal'],
             'peserta'    => ['peserta', 'penempatan'],
             'master'     => ['kelas', 'mapel', 'ruang', 'pengawas'],
-            'ujian'      => ['ujian', 'jadwal', 'jadwal_kelas', 'penempatan', 'jadwal_pengawas', 'berita_acara'],
+            'ujian'      => ['ujian', 'jadwal', 'jadwal_kelas', 'penempatan', 'jadwal_pengawas', 'berita_acara', 'soal'],
         ];
         foreach ($what as $w) {
             foreach ($map[$w] ?? [] as $t) {
@@ -89,6 +90,7 @@ if (is_post()) {
             }
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+        soal_bersihkan();
         flash('success', $done ? 'Data dihapus: ' . e(implode(', ', $done)) . '.' : 'Tidak ada data yang dipilih.');
         redirect(url('data'));
     }
@@ -104,7 +106,7 @@ foreach ($tables as $t) {
   <div class="col-lg-6">
     <div class="card mb-3"><div class="card-body">
       <h6><i class="bi bi-cloud-download"></i> Backup</h6>
-      <p class="small text-muted">Unduh seluruh isi database dalam bentuk file .sql. Lakukan secara berkala, terutama sebelum reset data. Foto peserta &amp; logo berada di folder <code>uploads/</code> (backup lewat File Manager aaPanel).</p>
+      <p class="small text-muted">Unduh seluruh isi database dalam bentuk file .sql. Lakukan secara berkala, terutama sebelum reset data. Foto peserta &amp; logo (folder <code>uploads/</code>) serta berkas soal (folder <code>storage/soal/</code>) tidak ikut di file ini; cadangkan kedua folder tersebut lewat File Manager aaPanel.</p>
       <a href="<?= e(url('data', ['a' => 'backup'])) ?>" class="btn btn-primary btn-sm"><i class="bi bi-download"></i> Unduh Backup</a>
     </div></div>
     <div class="card mb-3"><div class="card-body">
@@ -126,9 +128,10 @@ foreach ($tables as $t) {
       <form method="post" action="<?= e(url('data', ['a' => 'reset'])) ?>" data-confirm="Yakin menghapus data yang dipilih?"><?= csrf_field() ?>
         <?php foreach ([
             'berita_acara'   => 'Berita acara (semua kegiatan)',
+            'soal'           => 'Berkas soal yang diunggah (semua kegiatan)',
             'pengawas_tugas' => 'Penugasan pengawas (semua kegiatan)',
             'penempatan'     => 'Pembagian ruangan (semua kegiatan)',
-            'jadwal'         => 'Jadwal ujian beserta tugas pengawas & berita acara',
+            'jadwal'         => 'Jadwal ujian beserta berkas soal, tugas pengawas & berita acara',
             'peserta'        => 'Seluruh data peserta (termasuk foto & penempatan)',
             'master'         => 'Data master: ' . L('kelas') . ', ' . L('mapel') . ', ruangan, pengawas',
             'ujian'          => 'Seluruh kegiatan ujian beserta jadwal, penempatan & berita acara',

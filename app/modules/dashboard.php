@@ -15,6 +15,7 @@ $s = [
     'tempat'   => $uid ? (int)val('SELECT COUNT(*) FROM penempatan WHERE ujian_id = ?', [$uid]) : 0,
     'kapasitas' => (int)val('SELECT COALESCE(SUM(kapasitas), 0) FROM ruang'),
     'tanpa_no' => (int)val('SELECT COUNT(*) FROM peserta WHERE nomor_peserta IS NULL'),
+    'soal'     => $uid ? (int)val("SELECT COUNT(DISTINCT s.jadwal_id) FROM soal s JOIN jadwal j ON j.id = s.jadwal_id WHERE j.ujian_id = ? AND s.jenis = 'naskah'", [$uid]) : 0,
 ];
 $tugasKosong = 0;
 $baIsi = 0;
@@ -43,6 +44,7 @@ $langkah = [
     ['Isi data ' . strtolower(L('kelas')) . ', ' . strtolower(L('mapel')) . ', ruangan & pengawas', $s['kelas'] && $s['mapel'] && $s['ruang'] && $s['pengawas'], url('kelas'), false],
     ['Impor / isi data peserta & buat nomor peserta', $s['peserta'] > 0 && !$s['tanpa_no'], url('peserta'), false],
     ['Susun jadwal ujian', $s['jadwal'] > 0, url('jadwal'), false],
+    ['Unggah naskah soal setiap ' . strtolower(L('mapel')), $s['jadwal'] > 0 && $s['soal'] >= $s['jadwal'], url('soal'), false],
     ['Bagi peserta ke ruangan', $s['peserta'] > 0 && $s['tempat'] >= $s['peserta'], url('penempatan'), false],
     ['Tugaskan pengawas', $baTotal > 0 && !$tugasKosong, url('tugas_pengawas'), false],
     ['Cetak kartu, daftar hadir, label & dokumen lain', false, url('cetak'), false],
@@ -66,6 +68,7 @@ $stat = function (string $icon, string $color, $num, string $label, ?string $lin
   $stat('person-badge', 'info', $s['pengawas'], 'Pengawas', url('pengawas'));
   $stat('book', 'secondary', $s['mapel'], L('mapel'), url('mapel'));
   $stat('calendar-week', 'danger', $s['jadwal'], 'Jadwal ujian', url('jadwal'));
+  $stat('file-earmark-arrow-up', 'warning', $s['soal'] . ' / ' . $s['jadwal'], 'Jadwal sudah ada soal', url('soal'));
   $stat('grid-3x3-gap', 'success', $s['tempat'] . ' / ' . $s['peserta'], 'Peserta mendapat ruang', url('penempatan'));
   $stat('file-earmark-check', 'primary', $baIsi . ' / ' . $baTotal, 'Berita acara terisi', url('berita_acara'));
   ?>

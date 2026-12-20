@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
 define('APP_NAME', 'Aplikasi Panitia Ujian');
-define('APP_VERSION', '1.0.0');
+define('APP_VERSION', '1.1.0');
 
 $configFile = APP_ROOT . '/config/config.php';
 if (!is_file($configFile)) {
@@ -27,6 +27,8 @@ require APP_ROOT . '/app/db.php';
 require APP_ROOT . '/app/helpers.php';
 require APP_ROOT . '/app/auth.php';
 require APP_ROOT . '/app/exam.php';
+require APP_ROOT . '/app/migrate.php';
+require APP_ROOT . '/app/soal.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
@@ -50,3 +52,5 @@ set_exception_handler(function (Throwable $ex) use ($debug) {
         . ($debug ? '<pre style="white-space:pre-wrap;font-size:12px">' . htmlspecialchars((string)$ex) . '</pre>' : '')
         . '<p><a href="index.php">Kembali ke beranda</a></p></div>';
 });
+
+migrate();

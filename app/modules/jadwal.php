@@ -61,6 +61,7 @@ if (is_post()) {
         $ids = array_filter(array_map('intval', $single ? [$single] : input_arr('ids')));
         if ($ids) {
             q('DELETE FROM jadwal WHERE ujian_id = ? AND id IN (' . in_ph($ids) . ')', array_merge([$uid], $ids));
+            soal_bersihkan();
             flash('success', count($ids) . ' jadwal dihapus.');
         }
         redirect(url('jadwal'));
@@ -206,6 +207,7 @@ foreach ($list as &$j) {
     $j['jml_ruang'] = (int)$agg['r'];
     $kids = $j['kelas_ids'] ?: [0];
     $j['jml_total'] = (int)val('SELECT COUNT(*) FROM peserta WHERE kelas_id IN (' . in_ph($kids) . ')', $kids);
+    $j['jml_soal'] = (int)val("SELECT COUNT(*) FROM soal WHERE jadwal_id = ? AND jenis = 'naskah'", [$j['id']]);
 }
 unset($j);
 $byDate = [];
@@ -225,7 +227,7 @@ foreach ($list as $j) {
     <div class="card-header bg-white fw-semibold"><i class="bi bi-calendar-event"></i> <?= e(tgl_indo($tgl, true)) ?></div>
     <div class="table-responsive">
       <table class="table table-sm table-hover mb-0">
-        <thead><tr><th style="width:30px"></th><th style="width:70px">Sesi</th><th style="width:120px">Waktu</th><th><?= e(L('mapel')) ?></th><th><?= e(L('kelas')) ?></th><th class="text-center">Peserta (ditempatkan/total)</th><th class="text-center">Ruang</th><th></th></tr></thead>
+        <thead><tr><th style="width:30px"></th><th style="width:70px">Sesi</th><th style="width:120px">Waktu</th><th><?= e(L('mapel')) ?></th><th><?= e(L('kelas')) ?></th><th class="text-center">Peserta (ditempatkan/total)</th><th class="text-center">Ruang</th><th class="text-center">Soal</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($items as $j): ?>
           <tr>
@@ -236,10 +238,11 @@ foreach ($list as $j) {
             <td class="small"><?= e($j['kelas_label']) ?></td>
             <td class="text-center"><?= $j['jml'] ?> / <?= $j['jml_total'] ?><?= $j['jml'] < $j['jml_total'] ? ' <i class="bi bi-exclamation-triangle text-warning" title="Ada peserta yang belum ditempatkan di ruang"></i>' : '' ?></td>
             <td class="text-center"><?= $j['jml_ruang'] ?></td>
+            <td class="text-center"><a href="<?= e(url('soal', ['a' => 'kelola', 'id' => $j['id']])) ?>" title="Kelola soal"><?= $j['soal_kunci'] ? '<span class="badge text-bg-success"><i class="bi bi-lock-fill"></i> Final</span>' : ($j['jml_soal'] ? '<span class="badge text-bg-info">Ada</span>' : '<span class="badge text-bg-warning">Belum</span>') ?></a></td>
             <td class="text-end text-nowrap">
               <a class="btn btn-sm btn-outline-secondary" title="Salin" href="<?= e(url('jadwal', ['a' => 'form', 'copy' => $j['id']])) ?>"><i class="bi bi-copy"></i></a>
               <a class="btn btn-sm btn-outline-primary" href="<?= e(url('jadwal', ['a' => 'form', 'id' => $j['id']])) ?>"><i class="bi bi-pencil"></i></a>
-              <button class="btn btn-sm btn-outline-danger" name="id" value="<?= (int)$j['id'] ?>" onclick="return confirm('Hapus jadwal ini? Tugas pengawas & berita acara jadwal ini ikut terhapus.')"><i class="bi bi-trash"></i></button>
+              <button class="btn btn-sm btn-outline-danger" name="id" value="<?= (int)$j['id'] ?>" onclick="return confirm('Hapus jadwal ini? Tugas pengawas, berita acara & berkas soal jadwal ini ikut terhapus.')"><i class="bi bi-trash"></i></button>
             </td>
           </tr>
         <?php endforeach; ?>

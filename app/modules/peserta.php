@@ -127,13 +127,20 @@ if (is_post()) {
                         'username'       => nn($r['username'] ?? ''),
                         'password_ujian' => nn($r['password_ujian'] ?? $r['password'] ?? ''),
                     ];
-                    // cocokkan data lama: nomor peserta, lalu NIS/NIM
+                    // cocokkan data lama agar impor memperbarui, bukan menambah peserta ganda:
+                    // nomor peserta, lalu NIS/NIM, lalu NISN, lalu nama yang sama di kelas yang sama
                     $exist = null;
                     if ($rec['nomor_peserta']) {
                         $exist = val('SELECT id FROM peserta WHERE nomor_peserta = ?', [$rec['nomor_peserta']]);
                     }
                     if (!$exist && $nis) {
-                        $exist = val('SELECT id FROM peserta WHERE nis = ?', [$nis]);
+                        $exist = val('SELECT id FROM peserta WHERE nis = ? ORDER BY id LIMIT 1', [$nis]);
+                    }
+                    if (!$exist && $rec['nisn']) {
+                        $exist = val('SELECT id FROM peserta WHERE nisn = ? ORDER BY id LIMIT 1', [$rec['nisn']]);
+                    }
+                    if (!$exist) {
+                        $exist = val('SELECT id FROM peserta WHERE nama = ? AND kelas_id <=> ? ORDER BY id LIMIT 1', [$nama, $rec['kelas_id']]);
                     }
                     if ($exist) {
                         // jangan timpa nilai lama dengan kosong
@@ -424,7 +431,7 @@ $tanpaNomor = (int)val('SELECT COUNT(*) FROM peserta WHERE nomor_peserta IS NULL
         <tr><td><code>kelas</code>, <code>tingkat</code>, <code>jurusan</code></td><td><?= e(L('kelas')) ?> dibuat otomatis bila belum ada. <?= e(L('tingkat')) ?> &amp; <?= e(L('jurusan')) ?> opsional.</td></tr>
         <tr><td><code>username</code>, <code>password_ujian</code></td><td>Akun ujian (opsional)</td></tr>
       </table>
-      <p>Peserta dengan nomor peserta atau <?= e(L('nis')) ?> yang sama akan <b>diperbarui</b>.</p>
+      <p>Peserta yang sudah ada <b>diperbarui</b>, bukan ditambah lagi. Peserta dianggap sama bila nomor peserta, <?= e(L('nis')) ?>, <?= e(L('nisn')) ?>, atau nama di <?= e(strtolower(L('kelas'))) ?> yang sama cocok (dicek berurutan). Sel yang dikosongkan tidak menghapus isian lama.</p>
       <a href="<?= e(url('peserta', ['a' => 'template'])) ?>" class="btn btn-sm btn-outline-success mb-3"><i class="bi bi-download"></i> Unduh template</a>
       <input type="file" name="file" class="form-control" accept=".xlsx,.csv" required>
     </div>

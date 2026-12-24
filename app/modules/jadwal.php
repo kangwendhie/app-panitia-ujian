@@ -142,6 +142,7 @@ if (is_post()) {
             }
             $data = rows_assoc(read_spreadsheet($_FILES['file']['tmp_name'], $_FILES['file']['name']));
             $ok = 0;
+            $upd = 0;
             $err = [];
             db()->beginTransaction();
             foreach ($data as $i => $r) {
@@ -206,27 +207,40 @@ if (is_post()) {
                     $err[] = $baris . 'kelas kosong';
                     continue;
                 }
+                $kIds = array_values(array_unique(array_map('intval', $kIds)));
+                sort($kIds);
+                // jadwal yang sama (mapel, sesi, dan kelas persis sama) diperbarui, bukan ditambah lagi
+                $lama = 0;
+                foreach (rows('SELECT j.id, GROUP_CONCAT(jk.kelas_id ORDER BY jk.kelas_id) k FROM jadwal j JOIN jadwal_kelas jk ON jk.jadwal_id = j.id
+                    WHERE j.ujian_id = ? AND j.mapel_id = ? AND j.sesi = ? GROUP BY j.id', [$uid, $mid, $sesiNo]) as $x) {
+                    if ($x['k'] === implode(',', $kIds)) {
+                        $lama = (int)$x['id'];
+                        break;
+                    }
+                }
                 $calon = ['mapel_id' => $mid, 'tanggal' => $tgl, 'sesi' => $sesiNo, 'jam_mulai' => $jm, 'jam_selesai' => $js];
-                if ($bentrok = jadwal_bentrok($uid, $calon, $kIds)) {
+                if ($bentrok = jadwal_bentrok($uid, $calon, $kIds, $lama)) {
                     $err[] = $baris . implode(' ', $bentrok);
                     continue;
                 }
-                $bentrok = tanpa_bentrok($uid, function () use ($uid, $mid, $tgl, $sesiNo, $jm, $js, $r, $kIds, $saveKelas) {
-                    $jid = db_insert('jadwal', [
-                        'ujian_id' => $uid, 'mapel_id' => $mid, 'tanggal' => $tgl,
-                        'sesi' => $sesiNo, 'jam_mulai' => $jm, 'jam_selesai' => $js,
-                        'keterangan' => nn($r['keterangan'] ?? ''),
-                    ]);
+                $ket = nn($r['keterangan'] ?? '');
+                $bentrok = tanpa_bentrok($uid, function () use ($uid, $lama, $calon, $ket, $kIds, $saveKelas) {
+                    if ($lama) {
+                        // keterangan kosong di file tidak menghapus keterangan lama
+                        db_update('jadwal', $calon + ($ket !== null ? ['keterangan' => $ket] : []), 'id = ? AND ujian_id = ?', [$lama, $uid]);
+                        return;
+                    }
+                    $jid = db_insert('jadwal', $calon + ['ujian_id' => $uid, 'keterangan' => $ket]);
                     $saveKelas($jid, $kIds);
                 });
                 if ($bentrok) {
                     $err[] = $baris . implode(' ', $bentrok);
                     continue;
                 }
-                $ok++;
+                $lama ? $upd++ : $ok++;
             }
             db()->commit();
-            flash($err ? 'warning' : 'success', "<b>$ok</b> jadwal diimpor." . ($err ? '<br><small>' . e(implode(' | ', array_slice($err, 0, 10))) . '</small>' : ''));
+            flash($err ? 'warning' : 'success', "Impor selesai: <b>$ok</b> jadwal baru, <b>$upd</b> diperbarui." . ($err ? '<br><small>' . e(implode(' | ', array_slice($err, 0, 10))) . '</small>' : ''));
         } catch (Throwable $ex) {
             if (db()->inTransaction()) {
                 db()->rollBack();
@@ -235,6 +249,16 @@ if (is_post()) {
         }
         redirect(url('jadwal'));
     }
+}
+
+if ($action === 'export') {
+    // format sama dengan template impor, sehingga bisa diubah di Excel lalu diimpor kembali untuk memperbarui
+    $out = [];
+    foreach (jadwal_list($uid) as $j) {
+        $out[] = [$j['tanggal'], $j['sesi'], jam($j['jam_mulai']), jam($j['jam_selesai']), $j['mapel_kode'] ?: $j['mapel'],
+            implode(', ', array_map(fn($k) => $kelasAll[$k]['nama'] ?? '', $j['kelas_ids'])), $j['keterangan']];
+    }
+    send_csv('jadwal_' . date('Ymd') . '.csv', ['tanggal', 'sesi', 'jam_mulai', 'jam_selesai', 'mapel', 'kelas', 'keterangan'], $out);
 }
 
 if ($action === 'template') {
@@ -364,6 +388,7 @@ foreach ($list as $j) {
   <h1><i class="bi bi-calendar-week"></i> Jadwal Ujian</h1>
   <a href="<?= e(url('jadwal', ['a' => 'form'])) ?>" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Tambah Jadwal</a>
   <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#mImport"><i class="bi bi-file-earmark-arrow-up"></i> Impor</button>
+  <a href="<?= e(url('jadwal', ['a' => 'export'])) ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download"></i> Ekspor</a>
   <a href="<?= e(url('jadwal', ['a' => 'sesi'])) ?>" class="btn btn-outline-primary btn-sm"><i class="bi bi-clock"></i> Waktu Sesi<?= $sesiMap ? ' (' . count($sesiMap) . ')' : '' ?></a>
   <a href="<?= e(url('print', ['t' => 'jadwal'])) ?>" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Cetak Jadwal</a>
 </div>
@@ -417,8 +442,10 @@ foreach ($list as $j) {
         <li><code>jam_mulai</code>, <code>jam_selesai</code>: boleh dikosongkan bila <a href="<?= e(url('jadwal', ['a' => 'sesi'])) ?>">waktu sesi</a> sudah diatur; jam diambil dari sesinya.</li>
         <li><code>mapel</code>: kode atau nama <?= e(strtolower(L('mapel'))) ?> (dibuat otomatis bila belum ada).</li>
         <li><code>kelas</code>: nama <?= e(strtolower(L('kelas'))) ?> dipisah koma, atau <code>tingkat:10</code>, atau <code>semua</code>.</li>
+        <li>Jadwal yang sudah ada <b>diperbarui</b> (tanggal, jam, keterangan), bukan ditambah lagi, bila <?= e(strtolower(L('mapel'))) ?>, sesi, dan <?= e(strtolower(L('kelas'))) ?>-nya sama persis.</li>
       </ul>
       <a href="<?= e(url('jadwal', ['a' => 'template'])) ?>" class="btn btn-sm btn-outline-success mb-3"><i class="bi bi-download"></i> Unduh template</a>
+      <a href="<?= e(url('jadwal', ['a' => 'export'])) ?>" class="btn btn-sm btn-outline-secondary mb-3"><i class="bi bi-download"></i> Unduh jadwal yang ada</a>
       <input type="file" name="file" class="form-control" accept=".xlsx,.csv" required>
     </div>
     <div class="modal-footer"><button class="btn btn-success"><i class="bi bi-upload"></i> Impor</button></div>

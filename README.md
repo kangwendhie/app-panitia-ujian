@@ -12,12 +12,12 @@ Dapat dipakai di **SD/MI, SMP/MTs, SMA/MA, SMK, dan Perguruan Tinggi**. Istilah 
 | Menu | Isi |
 |---|---|
 | **Peserta Ujian** | Tambah/ubah/hapus, foto, impor Excel (.xlsx) atau CSV, ekspor, buat nomor peserta otomatis (awalan, digit, urut ulang per tingkat), buat akun ujian (username/password untuk CBT), pindah kelas massal |
-| **Kelas, Mata Pelajaran/Kuliah, Ruangan, Pengawas** | Data master, bisa diimpor dan diekspor |
+| **Kelas, Mata Pelajaran/Kuliah, Ruangan, Pengawas** | Data master, bisa diimpor dan diekspor. Mata pelajaran/kuliah menyimpan nama **guru/dosen pengampu**, yang ikut tercetak di label amplop soal |
 | **Jadwal Ujian** | Tanggal, sesi, jam, mapel (cukup ketik sebagian kode atau nama untuk mencari), dan kelas peserta (pilih cepat per tingkat). **Waktu Sesi** per kegiatan (bisa berbeda untuk hari Jumat) mengisi jam mulai/selesai otomatis saat sesi dipilih. Jadwal **ganda** (mapel dan sesi yang sama untuk kelas yang sama) atau **bentrok** (kelas yang sama sudah ujian di jam yang beririsan) ditolak saat disimpan, diimpor, maupun disalin dari kegiatan lain. Jadwal bisa disalin dan diimpor |
 | **Unggah Soal** | Berkas soal per jadwal ujian (per mata pelajaran/mata kuliah): naskah soal, kunci jawaban, kisi-kisi, lembar jawaban, lainnya. Format PDF, Word, Excel, PowerPoint, ODT/ODS, RTF, TXT, ZIP/RAR, JPG/PNG. Bisa dikunci sebagai **final**, diunduh satu per satu atau sekaligus dalam ZIP, dan **didistribusikan ke peserta** |
 | **Pantau & Token** | Token per ruang untuk setiap jadwal, siapa saja yang sudah membuka soal, buat/ganti token semua ruang, reset akses peserta, cetak slip token |
-| **Pembagian Ruangan** | Otomatis: urut per kelas, **silang antar kelas**, urut nomor, urut abjad, atau acak, mengikuti kapasitas ruang, dan bisa dibagi ke beberapa **sesi**. Manual: atur nomor kursi, pindah ruang, keluarkan atau tambah peserta |
-| **Tugas Pengawas** | Pembagian otomatis yang merata tanpa jadwal bentrok, bisa 1 atau 2 pengawas per ruang. Bisa diubah manual, dan pengawas yang bentrok diberi tanda |
+| **Pembagian Ruangan** | Otomatis: urut per kelas, **silang antar kelas**, urut nomor, urut abjad, atau acak, mengikuti kapasitas ruang, dan bisa dibagi ke beberapa **sesi**. Manual: atur nomor kursi, pindah ruang, keluarkan atau tambah peserta. **Bentrok ruangan** ditolak: pada jam yang sama, ruang yang dipakai beberapa jadwal tidak boleh melebihi kapasitas dan satu nomor kursi tidak boleh dipakai dua peserta |
+| **Tugas Pengawas** | Pembagian otomatis yang merata tanpa jadwal bentrok, bisa 1 atau 2 pengawas per ruang. Bisa diubah manual; **pengawas yang bertugas di dua ruang pada jam yang sama ditolak** (mengawasi satu ruang yang dipakai beberapa jadwal sekaligus tetap boleh) |
 | **Berita Acara** | Isi peserta yang tidak hadir (beserta keterangannya) dan catatan kejadian. Jumlah hadir dihitung otomatis |
 | **Cetak Dokumen** | Kartu peserta (8 per halaman), daftar hadir peserta (tanda tangan zig-zag), berita acara, label sampul soal/LJK, daftar hadir pengawas, label ruangan, label meja (12 per halaman), daftar peserta per ruang, jadwal ujian, jadwal tugas pengawas |
 | **Kegiatan Ujian** *(Admin)* | PTS/PAS/SAS/US/UTS/UAS, dan lain-lain. Satu kegiatan aktif; jadwal dan penempatan bisa disalin dari kegiatan lain |
@@ -130,7 +130,7 @@ Jika ruang tidak cukup untuk semua peserta sekaligus (umum pada ujian berbasis k
 
 ## Pembaruan dari versi sebelumnya
 
-Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`). Struktur database diperbarui otomatis saat aplikasi pertama kali dibuka; tidak perlu menjalankan installer lagi. Versi 1.4 menambah kolom `ujian.sesi_waktu` untuk waktu sesi. Versi 1.3 menambah dukungan PWA tanpa perubahan database. Versi 1.2 menambah tabel `token_ujian`, `akses_soal`, `percobaan_login` serta kolom akun di tabel `pengawas`.
+Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`). Struktur database diperbarui otomatis saat aplikasi pertama kali dibuka; tidak perlu menjalankan installer lagi. Versi 1.6 menambah kolom `mapel.pengampu` untuk guru/dosen pengampu. Versi 1.4 menambah kolom `ujian.sesi_waktu` untuk waktu sesi. Versi 1.3 menambah dukungan PWA tanpa perubahan database. Versi 1.2 menambah tabel `token_ujian`, `akses_soal`, `percobaan_login` serta kolom akun di tabel `pengawas`.
 
 ## Struktur folder
 

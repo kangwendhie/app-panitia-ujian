@@ -85,7 +85,7 @@ if (!$installed && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 'kertas'        => 'A4',
                 'kartu_ttd'     => 'ketua',
                 'kartu_akun'    => '1',
-                'schema_version' => '4',
+                'schema_version' => '5',
             ] as $k => $v) {
                 $st->execute([$k, $v]);
             }

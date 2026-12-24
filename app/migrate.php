@@ -5,7 +5,7 @@
  */
 declare(strict_types=1);
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 function column_exists(string $table, string $column): bool
 {
@@ -33,6 +33,7 @@ function migrate(): void
         ['peserta', 'sesi_login', 'VARCHAR(64) NULL'],
         ['peserta', 'last_login', 'DATETIME NULL'],
         ['ujian', 'sesi_waktu', 'TEXT NULL AFTER keterangan'],
+        ['mapel', 'pengampu', 'VARCHAR(255) NULL AFTER nama'],
     ];
     foreach ($kolom as [$t, $c, $def]) {
         if (!column_exists($t, $c)) {

@@ -20,21 +20,29 @@ if (is_post()) {
     if ($action === 'simpan') {
         $p1 = input_arr('p1');
         $p2 = input_arr('p2');
-        $st = db()->prepare('INSERT INTO jadwal_pengawas (jadwal_id, ruang_id, pengawas1_id, pengawas2_id) VALUES (?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE pengawas1_id = VALUES(pengawas1_id), pengawas2_id = VALUES(pengawas2_id)');
-        foreach ($p1 as $key => $v) {
-            [$jid, $rid] = array_map('intval', explode('_', (string)$key) + [0, 0]);
-            if (!val('SELECT id FROM jadwal WHERE id = ? AND ujian_id = ?', [$jid, $uid])) {
-                continue;
+        $bentrok = tanpa_bentrok($uid, function () use ($p1, $p2, $uid) {
+            $st = db()->prepare('INSERT INTO jadwal_pengawas (jadwal_id, ruang_id, pengawas1_id, pengawas2_id) VALUES (?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE pengawas1_id = VALUES(pengawas1_id), pengawas2_id = VALUES(pengawas2_id)');
+            foreach ($p1 as $key => $v) {
+                [$jid, $rid] = array_map('intval', explode('_', (string)$key) + [0, 0]);
+                if (!val('SELECT id FROM jadwal WHERE id = ? AND ujian_id = ?', [$jid, $uid])) {
+                    continue;
+                }
+                $a = (int)$v ?: null;
+                $b = (int)($p2[$key] ?? 0) ?: null;
+                if ($a === $b) {
+                    $b = null;
+                }
+                $st->execute([$jid, $rid, $a, $b]);
             }
-            $a = (int)$v ?: null;
-            $b = (int)($p2[$key] ?? 0) ?: null;
-            if ($a === $b) {
-                $b = null;
-            }
-            $st->execute([$jid, $rid, $a, $b]);
+        });
+        if ($bentrok) {
+            flash('danger', daftar_bentrok('Penugasan tidak disimpan karena ada pengawas yang bertugas di dua ruang pada waktu yang sama:', $bentrok)
+                . '<small>Pilihan Anda masih ditampilkan; ganti pengawas pada kotak merah lalu simpan lagi.</small>');
+            $_SESSION['tp_isian'] = ['p1' => array_map('intval', $p1), 'p2' => array_map('intval', $p2)];
+        } else {
+            flash('success', 'Penugasan pengawas disimpan.');
         }
-        flash('success', 'Penugasan pengawas disimpan.');
         redirect(url('tugas_pengawas', ['tgl' => $fTgl]));
     }
     if ($action === 'auto') {
@@ -151,26 +159,44 @@ $exist = [];
 foreach (rows('SELECT jp.* FROM jadwal_pengawas jp JOIN jadwal j ON j.id = jp.jadwal_id WHERE j.ujian_id = ?', [$uid]) as $r) {
     $exist[$r['jadwal_id'] . '_' . $r['ruang_id']] = $r;
 }
-// deteksi bentrok
-$allJ = [];
-foreach (jadwal_list($uid) as $j) {
-    $allJ[(int)$j['id']] = $j;
-}
-$tugasPer = [];
-foreach ($exist as $k => $r) {
-    foreach ([$r['pengawas1_id'], $r['pengawas2_id']] as $pid) {
-        if ($pid && isset($allJ[(int)$r['jadwal_id']])) {
-            $tugasPer[(int)$pid][] = [$k, $allJ[(int)$r['jadwal_id']]];
-        }
+// isian yang ditolak karena bentrok: tampilkan kembali apa adanya
+$isian = $_SESSION['tp_isian'] ?? null;
+unset($_SESSION['tp_isian']);
+if ($isian) {
+    foreach ($isian['p1'] as $k => $v) {
+        $exist[$k] = ['pengawas1_id' => $v ?: null, 'pengawas2_id' => ($isian['p2'][$k] ?? 0) ?: null];
     }
 }
+// deteksi bentrok: pengawas di dua ruang berbeda pada waktu yang beririsan
+$konflik = array_filter(konflik_ruang_pengawas($uid), fn($k) => $k['jenis'] === 'pengawas');
 $bentrok = [];
-foreach ($tugasPer as $pid => $ts) {
-    for ($i = 0; $i < count($ts); $i++) {
-        for ($k = $i + 1; $k < count($ts); $k++) {
-            if ($overlap($ts[$i][1], $ts[$k][1])) {
-                $bentrok[$ts[$i][0]][$pid] = true;
-                $bentrok[$ts[$k][0]][$pid] = true;
+foreach ($konflik as $kf) {
+    foreach ($kf['sel'] as $k => $pid) {
+        $bentrok[$k][$pid] = true;
+    }
+}
+if ($isian) {
+    // tandai juga bentrok pada isian yang belum tersimpan
+    $tugasPer = [];
+    $allJ = [];
+    foreach (jadwal_list($uid) as $j) {
+        $allJ[(int)$j['id']] = $j;
+    }
+    foreach ($exist as $k => $r) {
+        [$jid, $rid] = array_map('intval', explode('_', (string)$k) + [0, 0]);
+        foreach (array_unique(array_filter([(int)$r['pengawas1_id'], (int)$r['pengawas2_id']])) as $pid) {
+            if (isset($allJ[$jid])) {
+                $tugasPer[$pid][] = [$k, $rid, $allJ[$jid]];
+            }
+        }
+    }
+    foreach ($tugasPer as $pid => $ts) {
+        for ($i = 0, $n = count($ts); $i < $n; $i++) {
+            for ($k = $i + 1; $k < $n; $k++) {
+                if ($ts[$i][1] !== $ts[$k][1] && $overlap($ts[$i][2], $ts[$k][2])) {
+                    $bentrok[$ts[$i][0]][$pid] = true;
+                    $bentrok[$ts[$k][0]][$pid] = true;
+                }
             }
         }
     }
@@ -182,6 +208,7 @@ foreach ($tugasPer as $pid => $ts) {
   <form method="post" action="<?= e(url('tugas_pengawas', ['a' => 'reset', 'tgl' => $fTgl])) ?>" data-confirm="Kosongkan penugasan pengawas <?= $fTgl ? 'tanggal ini' : 'semua tanggal' ?>?"><?= csrf_field() ?><button class="btn btn-outline-danger btn-sm"><i class="bi bi-eraser"></i> Kosongkan</button></form>
   <a href="<?= e(url('cetak')) ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Cetak</a>
 </div>
+<?= $isian ? '' : alert_bentrok($konflik, 'bentrok pengawas', 'Satu pengawas tidak boleh bertugas di dua ruang pada waktu yang sama.') ?>
 <?php if (!$pengawasAll): ?><div class="alert alert-warning">Belum ada data pengawas. <a href="<?= e(url('pengawas', ['a' => 'form'])) ?>">Tambah pengawas</a>.</div><?php endif; ?>
 <ul class="nav nav-pills mb-3 small">
   <li class="nav-item"><a class="nav-link<?= $fTgl === '' ? ' active' : '' ?>" href="<?= e(url('tugas_pengawas')) ?>">Semua tanggal</a></li>
@@ -216,7 +243,7 @@ foreach ($tugasPer as $pid => $ts) {
 <?php if ($adaRuang): ?>
   <div class="position-sticky bottom-0 bg-white border rounded p-2 shadow-sm d-flex gap-2 align-items-center">
     <button class="btn btn-primary"><i class="bi bi-save"></i> Simpan Penugasan</button>
-    <?php if ($bentrok): ?><span class="text-danger small"><i class="bi bi-exclamation-triangle"></i> Kotak merah: pengawas bertugas di dua tempat pada waktu yang sama.</span><?php endif; ?>
+    <?php if ($bentrok): ?><span class="text-danger small"><i class="bi bi-exclamation-triangle"></i> Kotak merah: pengawas bertugas di dua ruang pada waktu yang sama.</span><?php endif; ?>
   </div>
 <?php endif; ?>
 </form>

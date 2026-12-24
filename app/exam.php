@@ -51,7 +51,7 @@ function kelas_label(array $ids): string
 /** Ambil satu jadwal lengkap dengan nama mapel & kelas. */
 function jadwal_get(int $id): ?array
 {
-    $j = row('SELECT j.*, m.nama mapel, m.kode mapel_kode FROM jadwal j JOIN mapel m ON m.id = j.mapel_id WHERE j.id = ?', [$id]);
+    $j = row('SELECT j.*, m.nama mapel, m.kode mapel_kode, m.pengampu FROM jadwal j JOIN mapel m ON m.id = j.mapel_id WHERE j.id = ?', [$id]);
     if ($j) {
         $j['kelas_ids'] = array_map('intval', array_column(rows('SELECT kelas_id FROM jadwal_kelas WHERE jadwal_id = ?', [$id]), 'kelas_id'));
         $j['kelas_label'] = kelas_label($j['kelas_ids']);
@@ -62,7 +62,7 @@ function jadwal_get(int $id): ?array
 /** Semua jadwal untuk ujian tertentu. */
 function jadwal_list(int $ujianId, ?string $tanggal = null): array
 {
-    $sql = 'SELECT j.*, m.nama mapel, m.kode mapel_kode FROM jadwal j JOIN mapel m ON m.id = j.mapel_id WHERE j.ujian_id = ?';
+    $sql = 'SELECT j.*, m.nama mapel, m.kode mapel_kode, m.pengampu FROM jadwal j JOIN mapel m ON m.id = j.mapel_id WHERE j.ujian_id = ?';
     $p = [$ujianId];
     if ($tanggal) {
         $sql .= ' AND j.tanggal = ?';
@@ -224,4 +224,201 @@ function jadwal_bentrok(int $ujianId, array $data, array $kelasIds, int $kecuali
         }
     }
     return $pesan;
+}
+
+/* ------------------------------------------------------------ bentrok ruangan & pengawas */
+
+/**
+ * Bentrok ruangan dan pengawas pada satu kegiatan ujian, dilihat dari waktu jadwal.
+ * - ruang:    pada waktu yang sama, beberapa jadwal memakai satu ruang dan jumlah pesertanya melebihi kapasitas;
+ * - kursi:    dua peserta memakai nomor kursi yang sama di ruang yang sama pada waktu yang sama;
+ * - pengawas: satu pengawas ditugaskan di dua ruang pada waktu yang beririsan.
+ * Mengembalikan [kunci => ['jenis' => .., 'pesan' => .., 'sel' => ['<jadwal>_<ruang>' => pengawas_id, ..]]].
+ * Kunci yang sama berarti bentrok yang sama, sehingga bisa dibandingkan sebelum/sesudah perubahan.
+ */
+function konflik_ruang_pengawas(int $uid): array
+{
+    $jadwal = [];
+    foreach (jadwal_list($uid) as $j) {
+        $jadwal[(int)$j['id']] = $j;
+    }
+    if (!$jadwal) {
+        return [];
+    }
+    $ruang = [];
+    foreach (rows('SELECT id, kode, nama, kapasitas FROM ruang') as $r) {
+        $ruang[(int)$r['id']] = $r;
+    }
+    $perKelas = [];
+    foreach (rows('SELECT pn.peserta_id, pn.ruang_id, pn.no_kursi, pn.sesi, p.kelas_id FROM penempatan pn JOIN peserta p ON p.id = pn.peserta_id WHERE pn.ujian_id = ?', [$uid]) as $r) {
+        $perKelas[(int)$r['kelas_id']][] = $r;
+    }
+    // isi tiap ruang per jadwal: [jadwal][ruang][peserta] = no_kursi
+    $isi = [];
+    foreach ($jadwal as $jid => $j) {
+        foreach ($j['kelas_ids'] as $kid) {
+            foreach ($perKelas[(int)$kid] ?? [] as $r) {
+                if ($r['sesi'] === null || (int)$r['sesi'] === (int)$j['sesi']) {
+                    $isi[$jid][(int)$r['ruang_id']][(int)$r['peserta_id']] = $r['no_kursi'] === null ? null : (int)$r['no_kursi'];
+                }
+            }
+        }
+    }
+    $label = fn(array $j): string => $j['mapel'] . ' (' . $j['kelas_label'] . ')';
+    $waktu = fn(string $tgl, string $m, string $s): string => tgl_indo($tgl, true) . ' ' . jam($m) . '-' . jam($s);
+    $out = [];
+
+    // ruang & kursi: periksa setiap himpunan jadwal yang berlangsung bersamaan (maksimal) per tanggal
+    $perTgl = [];
+    foreach ($jadwal as $jid => $j) {
+        $perTgl[$j['tanggal']][$jid] = $j;
+    }
+    foreach ($perTgl as $tgl => $js) {
+        $sets = [];
+        foreach ($js as $a) {
+            $t = $a['jam_mulai'];
+            $s = array_keys(array_filter($js, fn($b) => $b['jam_mulai'] <= $t && $t < $b['jam_selesai']));
+            sort($s);
+            $sets[implode(',', $s)] = $s;
+        }
+        $sets = array_filter($sets, function ($s) use ($sets) {
+            foreach ($sets as $o) {
+                if (count($o) > count($s) && !array_diff($s, $o)) {
+                    return false;
+                }
+            }
+            return true;
+        });
+        foreach ($sets as $s) {
+            $mulai = max(array_map(fn($id) => $js[$id]['jam_mulai'], $s));
+            $selesai = min(array_map(fn($id) => $js[$id]['jam_selesai'], $s));
+            $rids = [];
+            foreach ($s as $id) {
+                $rids += array_fill_keys(array_keys($isi[$id] ?? []), true);
+            }
+            foreach (array_keys($rids) as $rid) {
+                $peserta = [];
+                $kursi = [];
+                $pakai = [];
+                foreach ($s as $id) {
+                    foreach ($isi[$id][$rid] ?? [] as $pid => $no) {
+                        $pakai[$id] = true;
+                        if (isset($peserta[$pid])) {
+                            continue;
+                        }
+                        $peserta[$pid] = true;
+                        if ($no !== null) {
+                            $kursi[$no][] = $id;
+                        }
+                    }
+                }
+                $ids = array_keys($pakai);
+                $r = $ruang[$rid] ?? ['kode' => '?', 'nama' => '', 'kapasitas' => 0];
+                $nm = 'Ruang ' . $r['kode'];
+                if (count($ids) > 1 && count($peserta) > (int)$r['kapasitas']) {
+                    $out["ruang|$tgl|$rid|" . implode(',', $ids)] = ['jenis' => 'ruang', 'sel' => [], 'ruang_id' => $rid,
+                        'pesan' => "$nm penuh pada " . $waktu($tgl, $mulai, $selesai) . ': ' . count($peserta) . ' peserta, kapasitas ' . (int)$r['kapasitas']
+                            . '. Dipakai bersamaan oleh ' . implode(', ', array_map(fn($id) => $label($js[$id]), $ids)) . '.'];
+                }
+                foreach ($kursi as $no => $dari) {
+                    if (count($dari) > 1) {
+                        $dari = array_values(array_unique($dari));
+                        sort($dari);
+                        $out["kursi|$tgl|$rid|$no|" . implode(',', $dari)] = ['jenis' => 'kursi', 'sel' => [], 'ruang_id' => $rid,
+                            'pesan' => "$nm kursi nomor $no dipakai " . count($kursi[$no]) . ' peserta sekaligus pada ' . $waktu($tgl, $mulai, $selesai)
+                                . ' (' . implode(', ', array_map(fn($id) => $label($js[$id]), $dari)) . ').'];
+                    }
+                }
+            }
+        }
+    }
+
+    // pengawas: tugas di dua ruang pada waktu yang beririsan (hanya ruang yang benar-benar dipakai jadwal)
+    $tugas = [];
+    foreach (rows('SELECT jp.jadwal_id, jp.ruang_id, jp.pengawas1_id, jp.pengawas2_id FROM jadwal_pengawas jp JOIN jadwal j ON j.id = jp.jadwal_id WHERE j.ujian_id = ?', [$uid]) as $r) {
+        $jid = (int)$r['jadwal_id'];
+        $rid = (int)$r['ruang_id'];
+        if (empty($isi[$jid][$rid])) {
+            continue;
+        }
+        foreach (array_unique(array_filter([(int)$r['pengawas1_id'], (int)$r['pengawas2_id']])) as $pid) {
+            $tugas[$pid][] = [$jid, $rid];
+        }
+    }
+    if ($tugas) {
+        $nama = array_column(rows('SELECT id, nama FROM pengawas WHERE id IN (' . in_ph(array_keys($tugas)) . ')', array_keys($tugas)), 'nama', 'id');
+        foreach ($tugas as $pid => $ts) {
+            for ($i = 0, $n = count($ts); $i < $n; $i++) {
+                for ($k = $i + 1; $k < $n; $k++) {
+                    [$ja, $ra] = $ts[$i];
+                    [$jb, $rb] = $ts[$k];
+                    $a = $jadwal[$ja];
+                    $b = $jadwal[$jb];
+                    if ($ra === $rb || $a['tanggal'] !== $b['tanggal'] || !($a['jam_mulai'] < $b['jam_selesai'] && $b['jam_mulai'] < $a['jam_selesai'])) {
+                        continue;
+                    }
+                    $ka = $ja . '_' . $ra;
+                    $kb = $jb . '_' . $rb;
+                    $pasang = [$ka, $kb];
+                    sort($pasang);
+                    $tempat = fn(array $j, int $rid): string => ($ruang[$rid]['kode'] ?? '?') . ' (' . $j['mapel'] . ', ' . jam($j['jam_mulai']) . '-' . jam($j['jam_selesai']) . ')';
+                    $out["pengawas|$pid|" . implode('|', $pasang)] = ['jenis' => 'pengawas', 'sel' => [$ka => $pid, $kb => $pid],
+                        'pesan' => 'Pengawas ' . ($nama[$pid] ?? '#' . $pid) . ' bertugas bersamaan di ruang ' . $tempat($a, $ra) . ' dan ' . $tempat($b, $rb) . ' pada ' . tgl_indo($a['tanggal'], true) . '.'];
+                }
+            }
+        }
+    }
+    return $out;
+}
+
+/**
+ * Jalankan perubahan data dan batalkan bila menimbulkan bentrok ruangan/pengawas baru.
+ * Bentrok yang sudah ada sebelumnya tidak menghalangi. Mengembalikan daftar pesan bentrok baru
+ * (kosong = perubahan tersimpan). Dapat dipanggil di dalam transaksi lain (memakai savepoint).
+ */
+function tanpa_bentrok(int $uid, callable $ubah): array
+{
+    $sebelum = konflik_ruang_pengawas($uid);
+    $pdo = db();
+    $dalam = $pdo->inTransaction();
+    $dalam ? $pdo->exec('SAVEPOINT cek_bentrok') : $pdo->beginTransaction();
+    $batal = fn() => $dalam ? $pdo->exec('ROLLBACK TO SAVEPOINT cek_bentrok') : $pdo->rollBack();
+    try {
+        $ubah();
+        $baru = array_diff_key(konflik_ruang_pengawas($uid), $sebelum);
+    } catch (Throwable $e) {
+        $batal();
+        throw $e;
+    }
+    if ($baru) {
+        $batal();
+        return array_values(array_column($baru, 'pesan'));
+    }
+    $dalam ? $pdo->exec('RELEASE SAVEPOINT cek_bentrok') : $pdo->commit();
+    return [];
+}
+
+/** Pesan bentrok sebagai daftar HTML (untuk flash). */
+function daftar_bentrok(string $judul, array $pesan, int $maks = 8): string
+{
+    $li = array_map(fn($m) => '<li>' . e($m) . '</li>', array_slice($pesan, 0, $maks));
+    if (count($pesan) > $maks) {
+        $li[] = '<li>dan ' . (count($pesan) - $maks) . ' lainnya.</li>';
+    }
+    return e($judul) . '<ul class="mb-0 mt-1">' . implode('', $li) . '</ul>';
+}
+
+/** Kotak peringatan berisi bentrok yang ada saat ini (jenis: ruang, kursi, pengawas). */
+function alert_bentrok(array $konflik, string $judul, string $saran = ''): string
+{
+    if (!$konflik) {
+        return '';
+    }
+    $pesan = array_column($konflik, 'pesan');
+    $li = implode('', array_map(fn($m) => '<li>' . e($m) . '</li>', array_slice($pesan, 0, 30)));
+    if (count($pesan) > 30) {
+        $li .= '<li>dan ' . (count($pesan) - 30) . ' lainnya.</li>';
+    }
+    return '<div class="alert alert-danger small py-2"><i class="bi bi-exclamation-octagon"></i> <b>' . count($pesan) . ' ' . e($judul) . '</b>'
+        . ($saran ? ' ' . e($saran) : '') . '<ul class="mb-0 mt-1">' . $li . '</ul></div>';
 }

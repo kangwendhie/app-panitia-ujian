@@ -25,11 +25,12 @@ $defs = [
         'title'  => L('mapel'),
         'icon'   => 'book',
         'order'  => 't.nama',
-        'search' => ['nama', 'kode'],
+        'search' => ['nama', 'kode', 'pengampu'],
         'unique' => null,
         'fields' => array_filter([
             'kode' => ['label' => 'Kode'],
             'nama' => ['label' => 'Nama ' . L('mapel'), 'required' => true],
+            'pengampu' => ['label' => L('pengampu'), 'help' => 'Lebih dari satu nama dipisah koma. Ditampilkan pada label amplop soal.'],
             'sks'  => is_pt() ? ['label' => 'SKS'] : null,
         ]),
         'extra'  => ['Dipakai di Jadwal' => '(SELECT COUNT(*) FROM jadwal j WHERE j.mapel_id = t.id)'],

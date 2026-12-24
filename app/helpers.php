@@ -193,6 +193,7 @@ function L(string $key): string
             'instansi'      => $pt ? 'Perguruan Tinggi' : (in_array($j, ['MI', 'MTs', 'MA'], true) ? 'Madrasah' : 'Sekolah'),
             'npsn'          => $pt ? 'Kode PT' : (in_array($j, ['MI', 'MTs', 'MA'], true) ? 'NSM / NPSN' : 'NPSN'),
             'nip'           => $pt ? 'NIP/NIDN' : 'NIP',
+            'pengampu'      => $pt ? 'Dosen Pengampu' : 'Guru Pengampu',
         ];
     }
     return $map[$key] ?? $key;

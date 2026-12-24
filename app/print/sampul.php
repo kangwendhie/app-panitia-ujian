@@ -16,7 +16,6 @@ if (!$pairs) {
 foreach (array_chunk($pairs, 2) as $chunk) {
     echo '<div class="page">';
     foreach ($chunk as [$j, $r]) {
-        $pengawas = pengawas_tugas((int)$j['id'], (int)$r['id']);
         ?>
         <div class="sampul">
           <div class="sh">
@@ -34,14 +33,8 @@ foreach (array_chunk($pairs, 2) as $chunk) {
             <tr><td class="l">Sesi / Waktu</td><td>:</td><td>Sesi <?= (int)$j['sesi'] ?> / <?= jam($j['jam_mulai']) ?> - <?= jam($j['jam_selesai']) ?></td></tr>
             <tr><td class="l">Ruang</td><td>:</td><td><b style="font-size:15pt"><?= e($r['kode']) ?></b> - <?= e($r['nama']) ?></td></tr>
             <tr><td class="l">No. Peserta</td><td>:</td><td><?= e($r['no_awal']) ?> s.d. <?= e($r['no_akhir']) ?></td></tr>
-            <tr><td class="l">Pengawas</td><td>:</td><td><?= e(implode(', ', array_column($pengawas, 'nama')) ?: '') ?></td></tr>
+            <tr><td class="l">Jumlah Peserta</td><td>:</td><td><b style="font-size:15pt"><?= (int)$r['jml'] ?></b> orang</td></tr>
           </table>
-          <div class="box">
-            <div>Jumlah Peserta<b><?= (int)$r['jml'] ?></b></div>
-            <div>Jumlah Naskah<b>&nbsp;</b></div>
-            <div>Hadir<b>&nbsp;</b></div>
-            <div>Tidak Hadir<b>&nbsp;</b></div>
-          </div>
         </div>
         <?php
     }

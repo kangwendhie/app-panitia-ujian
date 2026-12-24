@@ -60,3 +60,114 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localh
     document.addEventListener('DOMContentLoaded', function () { show(true); });
   }
 })();
+
+// ---------------------------------------------------------------- Pilihan dengan pencarian
+// <select data-search="Ketik untuk mencari..."> menjadi kotak isian yang menyaring daftar
+// sambil mengetik (cocok dengan semua kata, tidak peka huruf besar/kecil).
+// Panah atas/bawah untuk berpindah, Enter/Tab untuk memilih, Esc untuk menutup.
+(function () {
+  function norm(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function enhance(sel) {
+    if (sel.dataset.searchReady) return;
+    sel.dataset.searchReady = '1';
+    var items = Array.prototype.filter.call(sel.options, function (o) { return o.value !== ''; })
+      .map(function (o) { return { value: o.value, text: o.text, key: norm(o.text) }; });
+    var wrap = document.createElement('div');
+    wrap.className = 'search-select';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = sel.className.replace(/\bform-select\b/, 'form-control');
+    input.placeholder = sel.getAttribute('data-search') || 'Ketik untuk mencari...';
+    input.autocomplete = 'off';
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-expanded', 'false');
+    if (sel.id) { input.id = sel.id; sel.removeAttribute('id'); }
+    var list = document.createElement('div');
+    list.className = 'ss-list list-group shadow d-none';
+    list.setAttribute('role', 'listbox');
+    var required = sel.required;
+    sel.required = false; // validasi dipindah ke kotak isian (select tersembunyi tidak bisa difokus)
+    input.required = required;
+    sel.classList.add('d-none');
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(input); wrap.appendChild(list); wrap.appendChild(sel);
+
+    var shown = [], active = -1;
+    function current() { var o = sel.options[sel.selectedIndex]; return o && o.value !== '' ? o.text : ''; }
+    function validate() { input.setCustomValidity(input.value.trim() !== '' && sel.value === '' ? 'Pilih ' + (sel.getAttribute('data-search-label') || 'salah satu') + ' dari daftar.' : ''); }
+    function close() { list.classList.add('d-none'); input.setAttribute('aria-expanded', 'false'); active = -1; }
+    function pick(it) {
+      sel.value = it.value;
+      input.value = it.text;
+      validate(); close();
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    function setActive(i) {
+      var els = list.querySelectorAll('.list-group-item-action');
+      if (!els.length) return;
+      active = (i + els.length) % els.length;
+      els.forEach(function (el, k) { el.classList.toggle('active', k === active); });
+      els[active].scrollIntoView({ block: 'nearest' });
+    }
+    function render() {
+      var q = norm(input.value).trim();
+      var words = q.split(/\s+/).filter(Boolean);
+      // saat isian sama dengan pilihan sekarang, tampilkan semua
+      if (input.value === current()) words = [];
+      shown = items.filter(function (it) { return words.every(function (w) { return it.key.indexOf(w) !== -1; }); });
+      // yang diawali kata kunci tampil lebih dulu
+      if (words.length) shown.sort(function (a, b) { return (b.key.indexOf(words[0]) === 0) - (a.key.indexOf(words[0]) === 0); });
+      var html = shown.slice(0, 100).map(function (it, i) {
+        var t = esc(it.text);
+        words.forEach(function (w) {
+          var idx = norm(it.text).indexOf(w);
+          if (idx !== -1) {
+            var raw = it.text.substr(idx, w.length);
+            t = t.replace(esc(raw), '<mark>' + esc(raw) + '</mark>');
+          }
+        });
+        return '<button type="button" class="list-group-item list-group-item-action py-1" role="option" data-i="' + i + '">' + t + '</button>';
+      }).join('');
+      if (!shown.length) html = '<div class="list-group-item text-muted small">Tidak ditemukan.</div>';
+      else if (shown.length > 100) html += '<div class="list-group-item text-muted small">' + (shown.length - 100) + ' lainnya, ketik lebih spesifik...</div>';
+      list.innerHTML = html;
+      list.classList.remove('d-none');
+      input.setAttribute('aria-expanded', 'true');
+      active = -1;
+      if (words.length && shown.length) setActive(0);
+    }
+
+    input.value = current();
+    // daftar terbuka saat diklik atau mulai mengetik (bukan saat autofocus)
+    input.addEventListener('focus', function () { input.select(); });
+    input.addEventListener('click', function () { if (list.classList.contains('d-none')) render(); });
+    input.addEventListener('input', function () {
+      if (input.value !== current()) sel.value = '';
+      validate(); render();
+    });
+    input.addEventListener('keydown', function (e) {
+      var open = !list.classList.contains('d-none');
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) render(); setActive(active + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (!open) render(); setActive(active - 1); }
+      else if (e.key === 'Enter') { if (open && active >= 0 && shown[active]) { e.preventDefault(); pick(shown[active]); } else if (open && sel.value === '') { e.preventDefault(); } }
+      else if (e.key === 'Tab') { if (open && active >= 0 && shown[active] && sel.value === '') pick(shown[active]); else close(); }
+      else if (e.key === 'Escape') { if (open) { e.preventDefault(); close(); } }
+    });
+    list.addEventListener('mousedown', function (e) { e.preventDefault(); }); // agar input tidak kehilangan fokus
+    list.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-i]');
+      if (b) pick(shown[+b.getAttribute('data-i')]);
+    });
+    input.addEventListener('blur', function () {
+      if (sel.value === '' && shown.length === 1 && input.value.trim() !== '') pick(shown[0]);
+      else if (sel.value !== '') input.value = current();
+      validate(); close();
+    });
+    if (sel.autofocus) { sel.autofocus = false; input.focus(); }
+  }
+
+  document.querySelectorAll('select[data-search]').forEach(enhance);
+})();

@@ -11,6 +11,7 @@ $defs = [
         'order'  => 't.tingkat + 0, t.tingkat, t.nama',
         'search' => ['nama', 'jurusan', 'tingkat'],
         'unique' => 'nama',
+        'cocok'  => ['nama'],
         'help'   => is_pt()
             ? 'Contoh: "TI-1A" tingkat (semester) 1, program studi "Teknik Informatika".'
             : 'Contoh: "X IPA 1" tingkat 10, atau "VII-A" tingkat 7.',
@@ -27,6 +28,7 @@ $defs = [
         'order'  => 't.nama',
         'search' => ['nama', 'kode', 'pengampu'],
         'unique' => null,
+        'cocok'  => ['kode', 'nama'],
         'fields' => array_filter([
             'kode' => ['label' => 'Kode'],
             'nama' => ['label' => 'Nama ' . L('mapel'), 'required' => true],
@@ -41,6 +43,7 @@ $defs = [
         'order'  => 't.kode + 0, t.kode',
         'search' => ['kode', 'nama', 'lokasi'],
         'unique' => 'kode',
+        'cocok'  => ['kode'],
         'help'   => 'Kapasitas menentukan jumlah peserta maksimal saat pembagian ruangan otomatis.',
         'fields' => [
             'kode'      => ['label' => 'Kode / No. Ruang', 'required' => true],
@@ -56,6 +59,7 @@ $defs = [
         'order'  => 't.nama',
         'search' => ['nama', 'nip', 'jabatan', 'username'],
         'unique' => 'username',
+        'cocok'  => ['username', 'nip', 'nama'],
         'fields' => [
             'nama'    => ['label' => 'Nama Lengkap (dengan gelar)', 'required' => true],
             'nip'     => ['label' => L('nip')],
@@ -191,10 +195,18 @@ if (is_post()) {
             foreach ($data as $i => $r) {
                 try {
                     $rec = $collect($r);
-                    $exist = $def['unique'] ? val("SELECT id FROM `$table` WHERE `{$def['unique']}` = ?", [$rec[$def['unique']]]) : null;
+                    // cocokkan dengan data lama (kolom kunci berurutan) agar impor memperbarui, bukan menggandakan
+                    $exist = null;
+                    foreach ($def['cocok'] as $kk) {
+                        if (($rec[$kk] ?? null) !== null && ($exist = val("SELECT id FROM `$table` WHERE `$kk` = ? ORDER BY id LIMIT 1", [$rec[$kk]]))) {
+                            break;
+                        }
+                    }
                     if ($exist) {
-                        if ($page === 'pengawas' && $rec['password_akses'] === null) {
-                            unset($rec['password_akses']);
+                        // sel kosong di file tidak menghapus isian lama
+                        $rec = array_filter($rec, fn($v) => $v !== null);
+                        if ($def['unique'] && isset($rec[$def['unique']]) && val("SELECT id FROM `$table` WHERE `{$def['unique']}` = ? AND id <> ?", [$rec[$def['unique']], $exist])) {
+                            throw new RuntimeException($def['fields'][$def['unique']]['label'] . ' "' . $rec[$def['unique']] . '" sudah dipakai data lain.');
                         }
                         db_update($table, $rec, 'id = ?', [$exist]);
                         $upd++;
@@ -338,7 +350,8 @@ $list = rows("SELECT t.* $extraSql FROM `$table` t WHERE $where ORDER BY {$def['
     <div class="modal-body">
       <p class="small">Gunakan file <b>.xlsx</b> atau <b>.csv</b> dengan baris pertama berisi judul kolom:
         <code><?= e(implode(', ', array_keys($def['fields']))) ?></code>.
-        <?php if ($def['unique']): ?>Data dengan <code><?= e($def['unique']) ?></code> yang sama akan diperbarui.<?php endif; ?></p>
+        Data yang sudah ada <b>diperbarui</b>, bukan ditambah lagi. Data dianggap sama bila
+        <?= implode(' atau ', array_map(fn($k) => '<code>' . e($k) . '</code>', $def['cocok'])) ?> sama (dicek berurutan). Sel yang dikosongkan tidak menghapus isian lama.</p>
       <a href="<?= e(url($page, ['a' => 'template'])) ?>" class="btn btn-sm btn-outline-success mb-3"><i class="bi bi-download"></i> Unduh template</a>
       <input type="file" name="file" class="form-control" accept=".xlsx,.csv" required>
     </div>

@@ -110,11 +110,15 @@ table.grid.fixed td { overflow: hidden; }
 
 /* Label meja pada kertas label 103 (32 x 64 mm) */
 .m103 { width: 64mm; height: 32mm; padding: 1.8mm 2.6mm 1.5mm; font-family: Arial, Helvetica, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
-.m103 .mh { font-size: 7pt; font-weight: bold; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.6mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m103 .mh { display: flex; align-items: center; gap: 1.5mm; border-bottom: 0.3mm solid #000; padding-bottom: 0.6mm; font-size: 6pt; line-height: 1.15; }
+.m103 .mh img { height: 6.5mm; max-width: 10mm; object-fit: contain; }
+.m103 .mh .t { flex: 1; min-width: 0; text-align: center; }
+.m103 .mh .t, .m103 .mh .t b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m103 .mh .t b { display: block; font-size: 6.5pt; }
 .m103 .mb { flex: 1; display: flex; align-items: center; gap: 2mm; min-height: 0; }
 .m103 .kursi { border: 0.4mm solid #000; border-radius: 1.5mm; min-width: 13mm; text-align: center; padding: 0.5mm; }
 .m103 .kursi small { display: block; font-size: 5pt; }
-.m103 .kursi b { font-size: 17pt; line-height: 1; }
+.m103 .kursi b { font-size: 16pt; line-height: 1; }
 .m103 .isi { flex: 1; min-width: 0; }
 .m103 .nomor { font-size: 11pt; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m103 .nama { font-size: 9pt; font-weight: bold; text-transform: uppercase; line-height: 1.1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

@@ -47,9 +47,14 @@ if (is_post()) {
                     $old = $j['id'];
                     unset($j['id']);
                     $j['ujian_id'] = $to;
+                    // berkas soal tidak ikut disalin, jadi status kunci/distribusi dimulai dari awal
+                    $j['soal_kunci'] = 0;
+                    $j['soal_rilis'] = 0;
                     $nid = db_insert('jadwal', $j);
                     q('INSERT INTO jadwal_kelas (jadwal_id, kelas_id) SELECT ?, kelas_id FROM jadwal_kelas WHERE jadwal_id = ?', [$nid, $old]);
                 }
+                // waktu sesi ikut disalin bila kegiatan aktif belum mengaturnya
+                q('UPDATE ujian t JOIN ujian f ON f.id = ? SET t.sesi_waktu = f.sesi_waktu WHERE t.id = ? AND (t.sesi_waktu IS NULL OR t.sesi_waktu = \'\')', [$from, $to]);
             }
             if (input('penempatan')) {
                 q('DELETE FROM penempatan WHERE ujian_id = ?', [$to]);

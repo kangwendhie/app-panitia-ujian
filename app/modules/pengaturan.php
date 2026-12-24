@@ -11,12 +11,14 @@ $keys = ['jenjang', 'nama_instansi', 'npsn', 'akreditasi', 'kop_baris1', 'kop_ba
 if (is_post()) {
     $data = [];
     foreach ($keys as $k) {
-        $data[$k] = trim((string)($_POST[$k] ?? ''));
+        $data[$k] = is_string($_POST[$k] ?? null) ? trim($_POST[$k]) : '';
     }
     if (!array_key_exists($data['jenjang'], daftar_jenjang())) {
         $data['jenjang'] = 'SMA';
     }
     $data['kartu_akun'] = input('kartu_akun') ? '1' : '0';
+    $data['tanggal_ttd'] = tgl_valid($data['tanggal_ttd']);
+    $data['kertas'] = in_array($data['kertas'], ['A4', 'F4', 'Letter', 'Legal'], true) ? $data['kertas'] : 'A4';
     $data['soal_maks_mb'] = (string)max(1, min(500, (int)$data['soal_maks_mb'] ?: 20));
     foreach (['cbt_buka_sebelum', 'cbt_tambahan', 'cbt_token_menit'] as $k) {
         $data[$k] = (string)max(0, min(600, (int)$data[$k]));
@@ -37,7 +39,7 @@ if (is_post()) {
         flash('success', 'Pengaturan disimpan.');
     } catch (RuntimeException $ex) {
         setting_save($data);
-        flash('danger', e($ex->getMessage()));
+        flash('danger', e(pesan_galat($ex)));
     }
     redirect(url('pengaturan'));
 }

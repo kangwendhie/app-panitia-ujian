@@ -1,6 +1,6 @@
 <?php
 /** Slip token ujian per ruang (untuk diserahkan kepada pengawas). */
-$tgl = (string)($_GET['tgl'] ?? '');
+$tgl = (is_string($_GET['tgl'] ?? null) ? $_GET['tgl'] : '');
 $jid = (int)($_GET['jadwal'] ?? 0);
 $jadwal = $jid ? array_filter([jadwal_get($jid)], fn($j) => $j && (int)$j['ujian_id'] === $uid) : jadwal_list($uid, $tgl !== '' ? $tgl : date('Y-m-d'));
 $oleh = 'Panitia: ' . (current_user()['nama'] ?? '');

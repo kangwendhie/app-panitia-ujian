@@ -1,6 +1,6 @@
 <?php
 /** Daftar hadir pengawas per tanggal. */
-$tgl = (string)($_GET['tgl'] ?? '');
+$tgl = (is_string($_GET['tgl'] ?? null) ? $_GET['tgl'] : '');
 $tanggal = $tgl !== '' ? [$tgl] : tanggal_ujian($uid);
 print_begin($docTitle);
 echo '<div class="sheet">';

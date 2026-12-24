@@ -2,7 +2,7 @@
 /** Label sampul (amplop) soal: 2 label per halaman. */
 $pairs = pilih_jadwal_ruang($uid);
 $logo = upload_url('logo', setting('logo'));
-$jenis = (string)($_GET['jenis'] ?? 'soal');
+$jenis = (is_string($_GET['jenis'] ?? null) ? $_GET['jenis'] : 'soal');
 $judulAmplop = match ($jenis) {
     'jawaban' => 'Lembar Jawaban',
     'keduanya' => 'Naskah Soal & Lembar Jawaban',
@@ -28,6 +28,7 @@ foreach (array_chunk($pairs, 2) as $chunk) {
           <div class="big"><?= e($judulAmplop) ?></div>
           <table>
             <tr><td class="l"><?= e(L('mapel')) ?></td><td>:</td><td><b style="font-size:15pt"><?= e($j['mapel']) ?></b></td></tr>
+            <?php if (trim((string)($j['pengampu'] ?? '')) !== ''): ?><tr><td class="l"><?= e(L('pengampu')) ?></td><td>:</td><td><b><?= e($j['pengampu']) ?></b></td></tr><?php endif; ?>
             <tr><td class="l"><?= e(L('kelas')) ?></td><td>:</td><td><?= e($j['kelas_label']) ?></td></tr>
             <tr><td class="l">Hari / Tanggal</td><td>:</td><td><?= e(tgl_indo($j['tanggal'], true)) ?></td></tr>
             <tr><td class="l">Sesi / Waktu</td><td>:</td><td>Sesi <?= (int)$j['sesi'] ?> / <?= jam($j['jam_mulai']) ?> - <?= jam($j['jam_selesai']) ?></td></tr>

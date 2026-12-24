@@ -68,6 +68,23 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localh
 (function () {
   function norm(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // tandai bagian teks yang cocok dengan kata kunci (posisi dihitung pada teks asli, lalu di-escape sekali)
+  function sorot(it, words) {
+    var text = it.text;
+    if (!words.length || it.key.length !== text.length) return esc(text);
+    var on = [];
+    words.forEach(function (w) {
+      var idx = it.key.indexOf(w);
+      for (var k = idx; idx !== -1 && k < idx + w.length; k++) on[k] = true;
+    });
+    var out = '', buka = false;
+    for (var k = 0; k < text.length; k++) {
+      if (on[k] && !buka) { out += '<mark>'; buka = true; }
+      if (!on[k] && buka) { out += '</mark>'; buka = false; }
+      out += esc(text[k]);
+    }
+    return out + (buka ? '</mark>' : '');
+  }
 
   function enhance(sel) {
     if (sel.dataset.searchReady) return;
@@ -121,15 +138,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localh
       // yang diawali kata kunci tampil lebih dulu
       if (words.length) shown.sort(function (a, b) { return (b.key.indexOf(words[0]) === 0) - (a.key.indexOf(words[0]) === 0); });
       var html = shown.slice(0, 100).map(function (it, i) {
-        var t = esc(it.text);
-        words.forEach(function (w) {
-          var idx = norm(it.text).indexOf(w);
-          if (idx !== -1) {
-            var raw = it.text.substr(idx, w.length);
-            t = t.replace(esc(raw), '<mark>' + esc(raw) + '</mark>');
-          }
-        });
-        return '<button type="button" class="list-group-item list-group-item-action py-1" role="option" data-i="' + i + '">' + t + '</button>';
+        return '<button type="button" class="list-group-item list-group-item-action py-1" role="option" data-i="' + i + '">' + sorot(it, words) + '</button>';
       }).join('');
       if (!shown.length) html = '<div class="list-group-item text-muted small">Tidak ditemukan.</div>';
       else if (shown.length > 100) html += '<div class="list-group-item text-muted small">' + (shown.length - 100) + ' lainnya, ketik lebih spesifik...</div>';

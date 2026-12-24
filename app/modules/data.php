@@ -34,9 +34,11 @@ if (is_post()) {
             if (!str_contains($sql, '-- Backup ' . APP_NAME)) {
                 throw new RuntimeException('File bukan backup dari aplikasi ini.');
             }
-            // jalankan per pernyataan (format backup: satu pernyataan per baris)
+            // jalankan per pernyataan (format backup: satu pernyataan per baris) dalam satu transaksi,
+            // sehingga bila gagal di tengah jalan data lama tetap utuh
             $pdo = db();
             $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+            $pdo->beginTransaction();
             foreach (preg_split('/;\r?\n/', $sql) as $stmt) {
                 $stmt = trim($stmt);
                 if ($stmt === '' || str_starts_with($stmt, '--')) {
@@ -50,10 +52,15 @@ if (is_post()) {
                 }
                 $pdo->exec($stmt);
             }
+            $pdo->commit();
             $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
             flash('success', 'Data berhasil dipulihkan dari backup. Silakan login ulang bila diperlukan.');
         } catch (Throwable $ex) {
-            flash('danger', 'Pemulihan gagal: ' . e($ex->getMessage()));
+            if (db()->inTransaction()) {
+                db()->rollBack();
+            }
+            db()->exec('SET FOREIGN_KEY_CHECKS=1');
+            flash('danger', 'Pemulihan gagal: ' . e(pesan_galat($ex)));
         }
         redirect(url('data'));
     }
@@ -64,7 +71,9 @@ if (is_post()) {
         }
         $what = input_arr('apa');
         $pdo = db();
-        $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+        // pemeriksaan foreign key TETAP aktif: data turunan ikut terhapus (ON DELETE CASCADE)
+        // atau dikosongkan (ON DELETE SET NULL), sehingga tidak ada data yatim.
+        $pdo->beginTransaction();
         $done = [];
         $map = [
             'berita_acara' => ['berita_acara'],
@@ -74,7 +83,7 @@ if (is_post()) {
             'penempatan' => ['penempatan'],
             'jadwal'     => ['jadwal', 'jadwal_kelas', 'jadwal_pengawas', 'berita_acara', 'soal', 'token_ujian', 'akses_soal'],
             'peserta'    => ['peserta', 'penempatan', 'akses_soal'],
-            'master'     => ['kelas', 'mapel', 'ruang', 'pengawas', 'token_ujian', 'akses_soal'],
+            'master'     => ['kelas', 'mapel', 'ruang', 'pengawas'],
             'ujian'      => ['ujian', 'jadwal', 'jadwal_kelas', 'penempatan', 'jadwal_pengawas', 'berita_acara', 'soal', 'token_ujian', 'akses_soal'],
         ];
         foreach ($what as $w) {
@@ -90,7 +99,7 @@ if (is_post()) {
                 }
             }
         }
-        $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+        $pdo->commit();
         soal_bersihkan();
         flash('success', $done ? 'Data dihapus: ' . e(implode(', ', $done)) . '.' : 'Tidak ada data yang dipilih.');
         redirect(url('data'));
@@ -135,7 +144,7 @@ foreach ($tables as $t) {
             'penempatan'     => 'Pembagian ruangan (semua kegiatan)',
             'jadwal'         => 'Jadwal ujian beserta berkas soal, tugas pengawas & berita acara',
             'peserta'        => 'Seluruh data peserta (termasuk foto & penempatan)',
-            'master'         => 'Data master: ' . L('kelas') . ', ' . L('mapel') . ', ruangan, pengawas',
+            'master'         => 'Data master: ' . L('kelas') . ', ' . L('mapel') . ', ruangan, pengawas (jadwal, pembagian ruangan & tugas pengawas yang memakainya ikut terhapus)',
             'ujian'          => 'Seluruh kegiatan ujian beserta jadwal, penempatan & berita acara',
         ] as $k => $lbl): ?>
           <div class="form-check"><input class="form-check-input" type="checkbox" name="apa[]" value="<?= $k ?>" id="r<?= $k ?>"><label class="form-check-label small" for="r<?= $k ?>"><?= e($lbl) ?></label></div>

@@ -47,23 +47,22 @@ function require_admin(): void
 
 function attempt_login(string $username, string $password): bool
 {
-    $key = 'login_fail';
-    $fail = $_SESSION[$key] ?? ['n' => 0, 't' => 0];
-    if ($fail['n'] >= 5 && time() - $fail['t'] < 300) {
-        throw new RuntimeException('Terlalu banyak percobaan masuk. Coba lagi dalam 5 menit.');
-    }
+    // pembatas percobaan disimpan di database (bukan di sesi) agar tidak bisa dilewati dengan menghapus cookie
+    // kunci per username + IP: membatasi tebak-tebakan tanpa membuat akun terkunci dari perangkat lain
+    $kunci = 'panitia:' . mb_substr(mb_strtolower(trim($username)), 0, 80) . '|' . ip_klien();
+    batas_cek($kunci);
     $u = row('SELECT * FROM users WHERE username = ? AND aktif = 1', [$username]);
     if ($u && password_verify($password, $u['password'])) {
         session_regenerate_id(true);
         $_SESSION['uid'] = (int)$u['id'];
         $_SESSION['last_seen'] = time();
-        unset($_SESSION[$key]);
+        batas_bersih($kunci);
         if (password_needs_rehash($u['password'], PASSWORD_DEFAULT)) {
             db_update('users', ['password' => password_hash($password, PASSWORD_DEFAULT)], 'id = ?', [$u['id']]);
         }
         db_update('users', ['last_login' => date('Y-m-d H:i:s')], 'id = ?', [$u['id']]);
         return true;
     }
-    $_SESSION[$key] = ['n' => $fail['n'] + 1, 't' => time()];
+    batas_gagal($kunci);
     return false;
 }

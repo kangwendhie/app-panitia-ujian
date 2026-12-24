@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
 define('APP_NAME', 'Aplikasi Panitia Ujian');
-define('APP_VERSION', '1.5.0');
+define('APP_VERSION', '1.6.1');
 
 $configFile = APP_ROOT . '/config/config.php';
 if (!is_file($configFile)) {
@@ -49,6 +49,30 @@ if (session_status() !== PHP_SESSION_ACTIVE && (!defined('APP_SESSION') || APP_S
 
 set_exception_handler(function (Throwable $ex) use ($debug) {
     error_log((string)$ex);
+    // buang keluaran halaman yang setengah jadi agar pesan galat tidak menempel di bawahnya
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    try {
+        if (function_exists('db') && db()->inTransaction()) {
+            db()->rollBack();
+        }
+    } catch (Throwable) {
+    }
+    // galat data saat menyimpan formulir: tampilkan pesan yang dapat dipahami lalu kembali
+    if ($ex instanceof PDOException && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+        $pesan = match ((int)($ex->errorInfo[1] ?? 0)) {
+            1062 => 'Data tidak disimpan karena ada isian yang sudah dipakai data lain (duplikat).',
+            1406 => 'Data tidak disimpan karena ada isian yang terlalu panjang.',
+            1264, 1366, 1292 => 'Data tidak disimpan karena ada isian dengan format atau nilai yang tidak valid.',
+            1451, 1452 => 'Data tidak disimpan karena data terkait tidak ditemukan atau masih dipakai.',
+            default => null,
+        };
+        if ($pesan) {
+            flash('danger', $pesan);
+            back('index.php');
+        }
+    }
     http_response_code(500);
     echo '<!doctype html><meta charset="utf-8"><title>Terjadi kesalahan</title>'
         . '<div style="font-family:sans-serif;max-width:720px;margin:60px auto;padding:20px;border:1px solid #f5c2c7;background:#f8d7da;border-radius:8px">'

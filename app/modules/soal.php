@@ -51,7 +51,7 @@ if (is_post()) {
                     ]);
                     $ok++;
                 } catch (RuntimeException $ex) {
-                    $err[] = $ex->getMessage();
+                    $err[] = pesan_galat($ex);
                 }
             }
         }

@@ -55,7 +55,12 @@ if (is_post()) {
 
 if ($action === 'form') {
     $id = input_int('id');
-    $u = $id ? row('SELECT * FROM users WHERE id = ?', [$id]) : ['role' => 'panitia', 'aktif' => 1];
+    $u = $id ? row('SELECT * FROM users WHERE id = ?', [$id]) : null;
+    if ($id && !$u) {
+        flash('warning', 'Pengguna tidak ditemukan.');
+        redirect(url('users'));
+    }
+    $u = $u ?? ['role' => 'panitia', 'aktif' => 1];
     $title = $id ? 'Ubah Pengguna' : 'Tambah Pengguna';
     ?>
     <div class="page-head"><h1><i class="bi bi-shield-lock"></i> <?= e($title) ?></h1><a href="<?= e(url('users')) ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Kembali</a></div>

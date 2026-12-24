@@ -9,7 +9,7 @@ declare(strict_types=1);
 define('APP_SESSION', 'PESERTAUJIAN');
 require __DIR__ . '/app/bootstrap.php';
 
-$a = (string)($_GET['a'] ?? 'beranda');
+$a = (is_string($_GET['a'] ?? null) ? $_GET['a'] : 'beranda');
 if (is_post()) {
     csrf_check();
 }
@@ -48,7 +48,7 @@ if ($a === 'login') {
     $error = null;
     $username = (string)input('username', '');
     if (is_post()) {
-        $kunci = 'peserta:' . mb_strtolower($username);
+        $kunci = 'peserta:' . mb_substr(mb_strtolower($username), 0, 100);
         try {
             batas_cek($kunci);
             $pw = (string)($_POST['password'] ?? '');
@@ -65,7 +65,7 @@ if ($a === 'login') {
             batas_gagal($kunci);
             $error = 'Username atau password salah.';
         } catch (RuntimeException $ex) {
-            $error = $ex->getMessage();
+            $error = pesan_galat($ex);
         }
     }
     $portalTitle = 'Portal Peserta Ujian';
@@ -157,7 +157,7 @@ if ($a === 'token' && is_post()) {
             [$j['id'], $p['id'], $pn['ruang_id'], date('Y-m-d H:i:s'), ip_klien(), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 250)]);
         redirect($self(['a' => 'soal', 'id' => $j['id']]));
     } catch (RuntimeException $ex) {
-        flash('danger', e($ex->getMessage()));
+        flash('danger', e(pesan_galat($ex)));
         redirect($self());
     }
 }

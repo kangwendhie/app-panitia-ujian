@@ -121,6 +121,7 @@ function status_ruang(array $j, int $ruangId): array
     foreach ($list as &$p) {
         $p['akses'] = $akses[(int)$p['id']] ?? null;
     }
+    unset($p);
     return $list;
 }
 

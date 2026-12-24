@@ -42,9 +42,15 @@ if (is_post()) {
         $to = (int)(ujian_aktif()['id'] ?? 0);
         if ($from && $to && $from !== $to) {
             db()->beginTransaction();
+            $dilewati = [];
             if (input('jadwal')) {
                 foreach (rows('SELECT * FROM jadwal WHERE ujian_id = ?', [$from]) as $j) {
                     $old = $j['id'];
+                    $kids = array_map('intval', array_column(rows('SELECT kelas_id FROM jadwal_kelas WHERE jadwal_id = ?', [$old]), 'kelas_id'));
+                    if ($bentrok = jadwal_bentrok($to, $j, $kids)) {
+                        $dilewati[] = $bentrok[0];
+                        continue;
+                    }
                     unset($j['id']);
                     $j['ujian_id'] = $to;
                     // berkas soal tidak ikut disalin, jadi status kunci/distribusi dimulai dari awal
@@ -62,6 +68,9 @@ if (is_post()) {
             }
             db()->commit();
             flash('success', 'Data berhasil disalin ke kegiatan aktif.');
+            if ($dilewati) {
+                flash('warning', count($dilewati) . ' jadwal tidak disalin karena sama/bentrok dengan jadwal yang sudah ada:<br><small>' . e(implode(' | ', array_slice($dilewati, 0, 10))) . '</small>');
+            }
         }
         redirect(url('ujian'));
     }

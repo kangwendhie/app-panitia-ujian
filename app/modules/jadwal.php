@@ -41,10 +41,14 @@ if (is_post()) {
             $err = 'Jam selesai harus setelah jam mulai.';
         } elseif (!$kelasIds) {
             $err = 'Pilih minimal satu ' . strtolower(L('kelas')) . ' peserta.';
+        } elseif ($bentrok = jadwal_bentrok($uid, $data, $kelasIds, $id)) {
+            $err = 'Jadwal tidak dapat disimpan:<ul class="mb-0 mt-1">' . implode('', array_map(fn($m) => '<li>' . e($m) . '</li>', $bentrok)) . '</ul>';
         }
         if ($err) {
-            flash('danger', e($err));
-            redirect(url('jadwal', ['a' => 'form', 'id' => $id]));
+            flash('danger', str_starts_with($err, 'Jadwal tidak dapat') ? $err : e($err));
+            // simpan isian agar tidak perlu diketik ulang
+            $_SESSION['jadwal_isian'] = ['id' => $id, 'data' => $data, 'kelas_ids' => array_map('intval', $kelasIds)];
+            redirect(url('jadwal', ['a' => 'form', 'id' => $id ?: null]));
         }
         db()->beginTransaction();
         if ($id) {
@@ -172,6 +176,11 @@ if (is_post()) {
                     $err[] = $baris . 'kelas kosong';
                     continue;
                 }
+                $calon = ['mapel_id' => $mid, 'tanggal' => $tgl, 'sesi' => $sesiNo, 'jam_mulai' => $jm, 'jam_selesai' => $js];
+                if ($bentrok = jadwal_bentrok($uid, $calon, $kIds)) {
+                    $err[] = $baris . implode(' ', $bentrok);
+                    continue;
+                }
                 $jid = db_insert('jadwal', [
                     'ujian_id' => $uid, 'mapel_id' => $mid, 'tanggal' => $tgl,
                     'sesi' => $sesiNo, 'jam_mulai' => $jm, 'jam_selesai' => $js,
@@ -242,6 +251,12 @@ if ($action === 'form') {
         // salin: kosongkan mapel agar dipilih ulang, sesi berikutnya
         $j['mapel_id'] = null;
     }
+    $isian = $_SESSION['jadwal_isian'] ?? null;
+    unset($_SESSION['jadwal_isian']);
+    if ($isian && (int)$isian['id'] === $id) {
+        // kembali dari simpan yang ditolak: tampilkan isian terakhir
+        $j = array_merge($j ?: [], $isian['data'], ['kelas_ids' => $isian['kelas_ids']]);
+    }
     if (!$j) {
         // jadwal baru: jam mengikuti waktu sesi 1 bila sudah diatur
         $tglBaru = $ua['tgl_mulai'] ?? '';
@@ -301,6 +316,7 @@ foreach ($list as &$j) {
     $kids = $j['kelas_ids'] ?: [0];
     $j['jml_total'] = (int)val('SELECT COUNT(*) FROM peserta WHERE kelas_id IN (' . in_ph($kids) . ')', $kids);
     $j['jml_soal'] = (int)val("SELECT COUNT(*) FROM soal WHERE jadwal_id = ? AND jenis = 'naskah'", [$j['id']]);
+    $j['bentrok'] = jadwal_bentrok($uid, $j, $j['kelas_ids'], (int)$j['id']);
 }
 unset($j);
 $byDate = [];
@@ -315,6 +331,8 @@ foreach ($list as $j) {
   <a href="<?= e(url('jadwal', ['a' => 'sesi'])) ?>" class="btn btn-outline-primary btn-sm"><i class="bi bi-clock"></i> Waktu Sesi<?= $sesiMap ? ' (' . count($sesiMap) . ')' : '' ?></a>
   <a href="<?= e(url('print', ['t' => 'jadwal'])) ?>" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Cetak Jadwal</a>
 </div>
+<?php $nBentrok = count(array_filter($list, fn($j) => $j['bentrok'])); ?>
+<?php if ($nBentrok): ?><div class="alert alert-danger small py-2"><i class="bi bi-exclamation-octagon"></i> <b><?= $nBentrok ?> jadwal</b> ganda atau bentrok (bertanda merah). Arahkan kursor ke tanda untuk melihat rinciannya, lalu ubah atau hapus salah satunya.</div><?php endif; ?>
 <form method="post" action="<?= e(url('jadwal', ['a' => 'delete'])) ?>"><?= csrf_field() ?>
 <?php foreach ($byDate as $tgl => $items): ?>
   <div class="card mb-3">
@@ -328,7 +346,7 @@ foreach ($list as $j) {
             <td><input type="checkbox" class="form-check-input cb-row" name="ids[]" value="<?= (int)$j['id'] ?>"></td>
             <td><?= (int)$j['sesi'] ?></td>
             <td><?= jam($j['jam_mulai']) ?> - <?= jam($j['jam_selesai']) ?></td>
-            <td><b><?= e($j['mapel']) ?></b><?= $j['keterangan'] ? '<br><small class="text-muted">' . e($j['keterangan']) . '</small>' : '' ?></td>
+            <td><b><?= e($j['mapel']) ?></b><?php if ($j['bentrok']): ?> <span class="badge text-bg-danger" title="<?= e(implode("\n", $j['bentrok'])) ?>"><i class="bi bi-exclamation-octagon"></i> <?= str_starts_with($j['bentrok'][0], 'Jadwal sama') ? 'Ganda' : 'Bentrok' ?></span><?php endif; ?><?= $j['keterangan'] ? '<br><small class="text-muted">' . e($j['keterangan']) . '</small>' : '' ?></td>
             <td class="small"><?= e($j['kelas_label']) ?></td>
             <td class="text-center"><?= $j['jml'] ?> / <?= $j['jml_total'] ?><?= $j['jml'] < $j['jml_total'] ? ' <i class="bi bi-exclamation-triangle text-warning" title="Ada peserta yang belum ditempatkan di ruang"></i>' : '' ?></td>
             <td class="text-center"><?= $j['jml_ruang'] ?></td>

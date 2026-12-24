@@ -187,3 +187,41 @@ function jam_valid(string $v): string
     }
     return sprintf('%02d:%02d', (int)$m[1], (int)$m[2]);
 }
+
+/* ------------------------------------------------------------ jadwal sama / bentrok */
+
+/**
+ * Cari jadwal lain pada kegiatan yang sama yang tidak boleh berdampingan dengan $data:
+ * - "sama":    mapel dan sesi yang sama untuk kelas yang sama (jadwal ganda);
+ * - "bentrok": kelas yang sama sudah ada ujian di tanggal itu pada jam yang beririsan.
+ * $data berisi mapel_id, tanggal, sesi, jam_mulai, jam_selesai. Mengembalikan daftar pesan.
+ */
+function jadwal_bentrok(int $ujianId, array $data, array $kelasIds, int $kecualiId = 0): array
+{
+    $kelasIds = array_values(array_unique(array_filter(array_map('intval', $kelasIds))));
+    if (!$kelasIds) {
+        return [];
+    }
+    $mulai = jam((string)$data['jam_mulai']) . ':00';
+    $selesai = jam((string)$data['jam_selesai']) . ':00';
+    $rows = rows('SELECT j.id, j.mapel_id, j.tanggal, j.sesi, j.jam_mulai, j.jam_selesai, m.nama mapel,
+            GROUP_CONCAT(k.nama ORDER BY k.nama SEPARATOR \', \') kelas
+        FROM jadwal j
+        JOIN mapel m ON m.id = j.mapel_id
+        JOIN jadwal_kelas jk ON jk.jadwal_id = j.id AND jk.kelas_id IN (' . in_ph($kelasIds) . ')
+        JOIN kelas k ON k.id = jk.kelas_id
+        WHERE j.ujian_id = ? AND j.id <> ?
+          AND ((j.mapel_id = ? AND j.sesi = ?) OR (j.tanggal = ? AND j.jam_mulai < ? AND j.jam_selesai > ?))
+        GROUP BY j.id ORDER BY j.tanggal, j.jam_mulai',
+        array_merge($kelasIds, [$ujianId, $kecualiId, (int)$data['mapel_id'], (int)$data['sesi'], (string)$data['tanggal'], $selesai, $mulai]));
+    $pesan = [];
+    foreach ($rows as $r) {
+        $waktu = tgl_indo($r['tanggal'], true) . ', sesi ' . (int)$r['sesi'] . ' (' . jam($r['jam_mulai']) . '-' . jam($r['jam_selesai']) . ')';
+        if ((int)$r['mapel_id'] === (int)$data['mapel_id'] && (int)$r['sesi'] === (int)$data['sesi']) {
+            $pesan[] = 'Jadwal sama: ' . $r['mapel'] . ' sesi ' . (int)$r['sesi'] . ' untuk ' . $r['kelas'] . ' sudah ada pada ' . $waktu . '.';
+        } else {
+            $pesan[] = 'Bentrok: ' . $r['kelas'] . ' sudah ada ujian ' . $r['mapel'] . ' pada ' . $waktu . '.';
+        }
+    }
+    return $pesan;
+}

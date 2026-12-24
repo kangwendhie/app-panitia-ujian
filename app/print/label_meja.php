@@ -92,7 +92,7 @@ if ($format === '103') {
         foreach ($chunk as $p) {
             ?>
             <div class="m103">
-              <div class="mh"><?= $logo ? '<img src="' . e($logo) . '" alt="">' : '' ?><div class="t"><b><?= e(strtoupper($ua['nama'])) ?></b><?= e(setting('nama_instansi')) ?> &middot; <?= e($ua['tahun_ajaran']) ?></div></div>
+              <div class="mh"><?= $logo ? '<img src="' . e($logo) . '" alt="">' : '' ?><div class="t"><b><?= e(strtoupper($ua['nama'])) ?></b><div class="ins"><span class="nm"><?= e(setting('nama_instansi')) ?></span><span class="th"><?= setting('nama_instansi') ? '&nbsp;&middot;&nbsp;' : '' ?><?= e($ua['tahun_ajaran']) ?></span></div></div></div>
               <div class="mb">
                 <div class="kursi"><small>KURSI</small><b><?= e($p['no_kursi'] ?: '-') ?></b></div>
                 <div class="isi">

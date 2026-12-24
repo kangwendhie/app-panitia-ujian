@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
 define('APP_NAME', 'Aplikasi Panitia Ujian');
-define('APP_VERSION', '1.6.5');
+define('APP_VERSION', '1.6.6');
 
 $configFile = APP_ROOT . '/config/config.php';
 if (!is_file($configFile)) {

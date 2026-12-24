@@ -40,3 +40,8 @@ body.portal { background: #f3f5f9; }
 .viewer-bar { position: sticky; top: 0; z-index: 5; }
 .countdown { font-variant-numeric: tabular-nums; }
 @media print { body.portal .viewer, body.portal .viewer-bar { display: none !important; } }
+/* pilihan dengan pencarian (select[data-search]) */
+.search-select { position: relative; }
+.search-select .ss-list { position: absolute; z-index: 1060; left: 0; right: 0; top: calc(100% + 2px); max-height: 300px; overflow-y: auto; }
+.search-select .ss-list mark { padding: 0; background: #fff3a0; }
+.search-select .ss-list .active mark { background: transparent; color: inherit; text-decoration: underline; }

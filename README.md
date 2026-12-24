@@ -13,7 +13,7 @@ Dapat dipakai di **SD/MI, SMP/MTs, SMA/MA, SMK, dan Perguruan Tinggi**. Istilah 
 |---|---|
 | **Peserta Ujian** | Tambah/ubah/hapus, foto, impor Excel (.xlsx) atau CSV, ekspor, buat nomor peserta otomatis (awalan, digit, urut ulang per tingkat), buat akun ujian (username/password untuk CBT), pindah kelas massal |
 | **Kelas, Mata Pelajaran/Kuliah, Ruangan, Pengawas** | Data master, bisa diimpor dan diekspor |
-| **Jadwal Ujian** | Tanggal, sesi, jam, mapel, dan kelas peserta (pilih cepat per tingkat). Jadwal bisa disalin dan diimpor |
+| **Jadwal Ujian** | Tanggal, sesi, jam, mapel (cukup ketik sebagian kode atau nama untuk mencari), dan kelas peserta (pilih cepat per tingkat). Jadwal bisa disalin dan diimpor |
 | **Unggah Soal** | Berkas soal per jadwal ujian (per mata pelajaran/mata kuliah): naskah soal, kunci jawaban, kisi-kisi, lembar jawaban, lainnya. Format PDF, Word, Excel, PowerPoint, ODT/ODS, RTF, TXT, ZIP/RAR, JPG/PNG. Bisa dikunci sebagai **final**, diunduh satu per satu atau sekaligus dalam ZIP, dan **didistribusikan ke peserta** |
 | **Pantau & Token** | Token per ruang untuk setiap jadwal, siapa saja yang sudah membuka soal, buat/ganti token semua ruang, reset akses peserta, cetak slip token |
 | **Pembagian Ruangan** | Otomatis: urut per kelas, **silang antar kelas**, urut nomor, urut abjad, atau acak, mengikuti kapasitas ruang, dan bisa dibagi ke beberapa **sesi**. Manual: atur nomor kursi, pindah ruang, keluarkan atau tambah peserta |

@@ -167,7 +167,7 @@ if ($action === 'form') {
     <form method="post" action="<?= e(url('jadwal', ['a' => 'save'])) ?>"><?= csrf_field() ?>
       <input type="hidden" name="id" value="<?= (int)$id ?>">
       <div class="row g-3">
-        <div class="col-md-6"><label class="form-label"><?= e(L('mapel')) ?> <span class="text-danger">*</span></label><select name="mapel_id" class="form-select" required><?= options($mapelList, $j['mapel_id'] ?? '', '- pilih -') ?></select></div>
+        <div class="col-md-6"><label class="form-label"><?= e(L('mapel')) ?> <span class="text-danger">*</span></label><select name="mapel_id" class="form-select" required data-search="Ketik kode atau nama <?= e(strtolower(L('mapel'))) ?>..." data-search-label="<?= e(strtolower(L('mapel'))) ?>"<?= empty($j['mapel_id']) ? ' autofocus' : '' ?>><?= options($mapelList, $j['mapel_id'] ?? '', '- pilih -') ?></select></div>
         <div class="col-md-3"><label class="form-label">Tanggal <span class="text-danger">*</span></label><input type="date" name="tanggal" class="form-control" value="<?= e($j['tanggal'] ?? $ua['tgl_mulai'] ?? '') ?>" min="<?= e($ua['tgl_mulai'] ?? '') ?>" required></div>
         <div class="col-md-3"><label class="form-label">Sesi</label><input type="number" name="sesi" min="1" max="20" class="form-control" value="<?= e($j['sesi'] ?? 1) ?>"></div>
         <div class="col-md-3"><label class="form-label">Jam Mulai <span class="text-danger">*</span></label><input type="time" name="jam_mulai" class="form-control" value="<?= e(jam($j['jam_mulai'] ?? '07:30')) ?>" required></div>

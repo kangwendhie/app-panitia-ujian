@@ -62,8 +62,9 @@ $card('hadir_pengawas', 'person-lines-fill', 'Daftar Hadir Pengawas', 'Satu hala
     $sel('tgl', $tglOpt, 'Semua tanggal'), 'info');
 $card('label_ruang', 'signpost-2', 'Label Ruangan', 'Label pintu ruang (A4 mendatar): nomor ruang, ' . strtolower(L('kelas')) . ', rentang nomor peserta.',
     $sel('ruang', $ruangIsi, 'Semua ruang'), 'secondary');
-$card('label_meja', 'tags', 'Label Meja Peserta', '12 label per halaman: nomor kursi, nomor peserta, nama, ' . strtolower(L('kelas')) . ', ruang.',
-    $sel('ruang', $ruangIsi, 'Semua ruang') . $sel('kelas', $kelasList, 'Semua ' . L('kelas')), 'dark');
+$card('label_meja', 'tags', 'Label Meja Peserta', 'Nomor kursi, nomor peserta, nama, ' . strtolower(L('kelas')) . ', ruang. 12 label per halaman A4/F4, atau langsung di kertas label 103.',
+    $sel('ruang', $ruangIsi, 'Semua ruang') . $sel('kelas', $kelasList, 'Semua ' . L('kelas'))
+    . '<select name="format" class="form-select form-select-sm">' . options(['biasa' => '12 label per halaman (A4/F4)', '103' => 'Kertas label 103 (32 x 64 mm)']) . '</select>', 'dark');
 $card('peserta_ruang', 'people', 'Daftar Peserta per Ruang', 'Daftar peserta untuk ditempel di pintu ruang, urut nomor kursi.',
     $sel('ruang', $ruangIsi, 'Semua ruang'), 'primary');
 $card('jadwal', 'calendar-week', 'Jadwal Ujian', 'Jadwal lengkap kegiatan ujian aktif.', '', 'success');

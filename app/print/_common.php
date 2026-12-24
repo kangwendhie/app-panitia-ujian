@@ -15,9 +15,18 @@ function paper(): array
     };
 }
 
-function print_begin(string $title, bool $landscape = false, string $margin = '12mm 12mm 12mm 15mm', string $extraCss = ''): void
+/**
+ * @param array|null $ukuranKhusus [lebar, tinggi] dalam mm untuk kertas khusus (mis. kertas label);
+ *                                  pilihan kertas A4/F4 disembunyikan dan lebar lembar mengikuti ukuran ini.
+ * @param string     $toolbarExtra  HTML tambahan di toolbar (sebelum tombol cetak).
+ */
+function print_begin(string $title, bool $landscape = false, string $margin = '12mm 12mm 12mm 15mm', string $extraCss = '', ?array $ukuranKhusus = null, string $toolbarExtra = ''): void
 {
     [$name, $w, $h] = paper();
+    if ($ukuranKhusus) {
+        [$w, $h] = [$ukuranKhusus[0] . 'mm', $ukuranKhusus[1] . 'mm'];
+        $landscape = false;
+    }
     $size = $landscape ? "$h $w" : "$w $h";
     $q = $_GET;
     ?><!doctype html>
@@ -28,7 +37,7 @@ function print_begin(string $title, bool $landscape = false, string $margin = '1
 <link rel="stylesheet" href="<?= asset('assets/css/print.css') ?>">
 <style>
 @page { size: <?= $size ?>; margin: <?= $margin ?>; }
-.sheet { width: calc(<?= $landscape ? $h : $w ?> - 27mm); }
+.sheet { width: <?= $ukuranKhusus ? $w : 'calc(' . ($landscape ? $h : $w) . ' - 27mm)' ?>; }
 <?= $extraCss ?>
 </style>
 </head>
@@ -36,10 +45,13 @@ function print_begin(string $title, bool $landscape = false, string $margin = '1
 <div class="toolbar no-print">
   <b><?= e($title) ?></b>
   <span class="sp"></span>
+  <?php if (!$ukuranKhusus): ?>
   <form method="get" style="display:inline">
     <?php foreach ($q as $k => $v): if ($k === 'kertas' || is_array($v)) continue; ?><input type="hidden" name="<?= e($k) ?>" value="<?= e($v) ?>"><?php endforeach; ?>
     Kertas: <select name="kertas" onchange="this.form.submit()"><?php foreach (['A4', 'F4', 'Letter', 'Legal'] as $p): ?><option<?= $p === $name ? ' selected' : '' ?>><?= $p ?></option><?php endforeach; ?></select>
   </form>
+  <?php endif; ?>
+  <?= $toolbarExtra ?>
   <button onclick="window.print()">&#128424; Cetak / Simpan PDF</button>
   <button onclick="window.close()">Tutup</button>
 </div>

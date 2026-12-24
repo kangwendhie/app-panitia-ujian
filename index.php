@@ -32,7 +32,7 @@ $routes = [
     'print'          => ['role' => null, 'layout' => false],
 ];
 
-$page = (string)($_GET['p'] ?? 'dashboard');
+$page = is_string($_GET['p'] ?? null) ? $_GET['p'] : 'dashboard';
 if (!isset($routes[$page])) {
     http_response_code(404);
     $page = 'dashboard';
@@ -51,7 +51,7 @@ if (is_post()) {
     csrf_check();
 }
 
-$action = (string)($_GET['a'] ?? 'index');
+$action = is_string($_GET['a'] ?? null) ? $_GET['a'] : 'index';
 $title = '';
 $moduleFile = __DIR__ . '/app/modules/' . ($route['file'] ?? $page) . '.php';
 

@@ -6,7 +6,7 @@
 /** Ukuran kertas dari pengaturan / parameter. */
 function paper(): array
 {
-    $k = (string)($_GET['kertas'] ?? setting('kertas', 'A4'));
+    $k = (is_string($_GET['kertas'] ?? null) ? $_GET['kertas'] : (string)setting('kertas', 'A4'));
     return match ($k) {
         'F4'    => ['F4', '215mm', '330mm'],
         'Letter' => ['Letter', '216mm', '279mm'],
@@ -130,7 +130,7 @@ function pilih_jadwal(int $uid): array
         $j = jadwal_get($jid);
         return $j && (int)$j['ujian_id'] === $uid ? [$j] : [];
     }
-    $tgl = (string)($_GET['tgl'] ?? '');
+    $tgl = (is_string($_GET['tgl'] ?? null) ? $_GET['tgl'] : '');
     return jadwal_list($uid, $tgl !== '' ? $tgl : null);
 }
 

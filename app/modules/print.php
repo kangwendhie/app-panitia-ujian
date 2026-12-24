@@ -16,7 +16,7 @@ $types = [
     'akun_pengawas'  => 'Akun Portal Pengawas',
     'token'          => 'Slip Token Ujian',
 ];
-$t = (string)($_GET['t'] ?? '');
+$t = (is_string($_GET['t'] ?? null) ? $_GET['t'] : '');
 if (!isset($types[$t])) {
     redirect(url('cetak'));
 }

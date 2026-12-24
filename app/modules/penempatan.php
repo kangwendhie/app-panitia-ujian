@@ -8,15 +8,16 @@ $uid = (int)$ua['id'];
 $kelasAll = kelas_all();
 $ruangAll = rows('SELECT * FROM ruang');
 natsort_by($ruangAll, 'kode');
+$ruangIdAll = array_map('intval', array_column($ruangAll, 'id'));
 
 if (is_post()) {
     switch ($action) {
         case 'auto':
             $kelasIds = array_values(array_filter(array_map('intval', input_arr('kelas_ids'))));
-            $ruangIds = array_values(array_filter(array_map('intval', input_arr('ruang_ids'))));
+            $ruangIds = array_values(array_intersect(array_map('intval', input_arr('ruang_ids')), $ruangIdAll));
             $mode = (string)input('mode', 'kelas');
             $pakaiSesi = (bool)input('pakai_sesi');
-            $maxSesi = max(1, input_int('max_sesi', 1));
+            $maxSesi = min(20, max(1, input_int('max_sesi', 1)));
             if (!$kelasIds || !$ruangIds) {
                 flash('danger', 'Pilih minimal satu ' . strtolower(L('kelas')) . ' dan satu ruangan.');
                 redirect(url('penempatan', ['a' => 'auto']));
@@ -99,8 +100,14 @@ if (is_post()) {
             // no break
         case 'tambah':
             $rid = input_int('ruang_id');
-            $sesi = input_int('sesi') ?: null;
+            $sesi = min(255, max(0, input_int('sesi'))) ?: null;
             $ids = array_filter(array_map('intval', input_arr('ids')));
+            if (!in_array($rid, $ruangIdAll, true)) {
+                flash('danger', 'Ruang tidak ditemukan.');
+                redirect(url('penempatan'));
+            }
+            // hanya peserta yang ada
+            $ids = $ids ? array_map('intval', array_column(rows('SELECT id FROM peserta WHERE id IN (' . in_ph($ids) . ')', array_values($ids)), 'id')) : [];
             $mx = (int)val('SELECT COALESCE(MAX(no_kursi), 0) FROM penempatan WHERE ujian_id = ? AND ruang_id = ?' . ($sesi ? ' AND (sesi IS NULL OR sesi = ?)' : ''), $sesi ? [$uid, $rid, $sesi] : [$uid, $rid]);
             $bentrok = tanpa_bentrok($uid, function () use ($ids, $uid, $rid, $sesi, &$mx) {
                 foreach ($ids as $pid) {
@@ -117,13 +124,16 @@ if (is_post()) {
             // no break
         case 'simpan_ruang':
             $rid = input_int('ruang_id');
-            $bentrok = tanpa_bentrok($uid, function () use ($uid, $rid) {
+            $bentrok = tanpa_bentrok($uid, function () use ($uid, $rid, $ruangIdAll) {
                 foreach (input_arr('kursi') as $pnId => $no) {
                     $sesi = $_POST['sesi'][$pnId] ?? '';
                     $pindah = (int)($_POST['pindah'][$pnId] ?? 0);
+                    if ($pindah && !in_array($pindah, $ruangIdAll, true)) {
+                        $pindah = 0;
+                    }
                     db_update('penempatan', [
-                        'no_kursi' => max(0, (int)$no) ?: null,
-                        'sesi'     => $sesi === '' ? null : max(1, (int)$sesi),
+                        'no_kursi' => min(9999, max(0, (int)$no)) ?: null,
+                        'sesi'     => $sesi === '' ? null : min(255, max(1, (int)$sesi)),
                         'ruang_id' => $pindah ?: $rid,
                     ], 'id = ? AND ujian_id = ?', [(int)$pnId, $uid]);
                 }
@@ -262,7 +272,12 @@ if ($action === 'ruang') {
     }
     ?>
     <div class="page-head"><h1><i class="bi bi-door-open"></i> Ruang <?= e($r['kode'] . ' - ' . $r['nama']) ?></h1>
-      <span class="badge text-bg-<?= count($list) > $r['kapasitas'] ? 'danger' : 'secondary' ?> fs-6"><?= count($list) ?> / <?= (int)$r['kapasitas'] ?></span>
+      <?php // terisi = peserta tanpa sesi + sesi terbanyak (peserta beda sesi tidak duduk bersamaan)
+      $perSesi = array_count_values(array_map(fn($x) => (string)$x['sesi'], $list));
+      $tanpaSesi = $perSesi[''] ?? 0;
+      unset($perSesi['']);
+      $terisi = $tanpaSesi + ($perSesi ? max($perSesi) : 0); ?>
+      <span class="badge text-bg-<?= $terisi > $r['kapasitas'] ? 'danger' : 'secondary' ?> fs-6" title="<?= $perSesi ? e(count($list) . ' peserta di ' . count($perSesi) . ' sesi') : '' ?>"><?= $terisi ?> / <?= (int)$r['kapasitas'] ?></span>
       <a href="<?= e(url('penempatan')) ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Kembali</a></div>
     <?= alert_bentrok(array_filter(konflik_ruang_pengawas($uid), fn($k) => ($k['ruang_id'] ?? 0) === $rid), 'bentrok di ruang ini') ?>
     <div class="row g-3">

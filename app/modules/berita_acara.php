@@ -10,7 +10,8 @@ if (is_post() && $action === 'simpan') {
     $jid = input_int('jadwal_id');
     $rid = input_int('ruang_id');
     $j = jadwal_get($jid);
-    if (!$j || (int)$j['ujian_id'] !== $uid) {
+    if (!$j || (int)$j['ujian_id'] !== $uid || !in_array($rid, array_map('intval', array_column(ruang_jadwal($j), 'id')), true)) {
+        flash('danger', 'Ruang tidak dipakai pada jadwal tersebut.');
         redirect(url('berita_acara'));
     }
     $peserta = peserta_jadwal_ruang($j, $rid);

@@ -10,7 +10,7 @@ define('APP_SESSION', 'PENGAWASUJIAN');
 require __DIR__ . '/app/bootstrap.php';
 require APP_ROOT . '/app/portal/ruang.php';
 
-$a = (string)($_GET['a'] ?? 'beranda');
+$a = (is_string($_GET['a'] ?? null) ? $_GET['a'] : 'beranda');
 if (is_post()) {
     csrf_check();
 }
@@ -49,7 +49,7 @@ if ($a === 'login') {
     $error = null;
     $username = (string)input('username', '');
     if (is_post()) {
-        $kunci = 'pengawas:' . mb_strtolower($username);
+        $kunci = 'pengawas:' . mb_substr(mb_strtolower($username), 0, 100);
         try {
             batas_cek($kunci);
             $pw = (string)($_POST['password'] ?? '');

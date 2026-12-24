@@ -45,6 +45,9 @@ function asset(string $path): string
 function input(string $key, $default = null)
 {
     $v = $_POST[$key] ?? $_GET[$key] ?? $default;
+    if (is_array($v) && !is_array($default)) {
+        return $default; // larik dibaca dengan input_arr(); di sini dianggap tidak diisi
+    }
     return is_string($v) ? trim($v) : $v;
 }
 
@@ -72,6 +75,26 @@ function nn($v)
         $v = trim($v);
     }
     return ($v === '' || $v === null) ? null : $v;
+}
+
+/**
+ * Pesan galat yang aman ditampilkan ke pengguna. Galat database (PDOException) diterjemahkan
+ * ke kalimat biasa dan detail teknisnya hanya dicatat di storage/error.log.
+ */
+function pesan_galat(Throwable $ex): string
+{
+    if (!$ex instanceof PDOException) {
+        return $ex->getMessage();
+    }
+    error_log((string)$ex);
+    return match ((int)($ex->errorInfo[1] ?? 0)) {
+        1062 => 'Ada isian yang sudah dipakai data lain (duplikat).',
+        1406 => 'Ada isian yang terlalu panjang.',
+        1264, 1366, 1292 => 'Ada isian dengan format atau nilai yang tidak valid.',
+        1451, 1452 => 'Data terkait tidak ditemukan atau masih dipakai.',
+        1054 => 'Struktur data tidak cocok dengan versi aplikasi ini.',
+        default => 'Terjadi kesalahan database. Detail dicatat di storage/error.log.',
+    };
 }
 
 /* ---------------------------------------------------------------- flash & csrf */
@@ -243,8 +266,12 @@ function nama_hari(?string $tgl): string
     if (!$tgl) {
         return '';
     }
+    $t = strtotime($tgl);
+    if ($t === false) {
+        return '';
+    }
     $h = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    return $h[(int)date('w', strtotime($tgl))];
+    return $h[(int)date('w', $t)];
 }
 
 function nama_bulan(int $m): string
@@ -258,6 +285,9 @@ function tgl_indo(?string $tgl, bool $hari = false): string
         return '';
     }
     $t = strtotime($tgl);
+    if ($t === false) {
+        return $tgl; // bukan tanggal: tampilkan apa adanya
+    }
     $s = date('j', $t) . ' ' . nama_bulan((int)date('n', $t)) . ' ' . date('Y', $t);
     return $hari ? nama_hari($tgl) . ', ' . $s : $s;
 }

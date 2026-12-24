@@ -20,16 +20,18 @@ if (is_post()) {
     if ($action === 'simpan') {
         $p1 = input_arr('p1');
         $p2 = input_arr('p2');
-        $bentrok = tanpa_bentrok($uid, function () use ($p1, $p2, $uid) {
+        $ruangAda = array_map('intval', array_column(rows('SELECT id FROM ruang'), 'id'));
+        $valid = fn($v) => isset($pengawasOpt[(int)$v]) ? (int)$v : null; // abaikan id pengawas yang tidak ada
+        $bentrok = tanpa_bentrok($uid, function () use ($p1, $p2, $uid, $ruangAda, $valid) {
             $st = db()->prepare('INSERT INTO jadwal_pengawas (jadwal_id, ruang_id, pengawas1_id, pengawas2_id) VALUES (?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE pengawas1_id = VALUES(pengawas1_id), pengawas2_id = VALUES(pengawas2_id)');
             foreach ($p1 as $key => $v) {
                 [$jid, $rid] = array_map('intval', explode('_', (string)$key) + [0, 0]);
-                if (!val('SELECT id FROM jadwal WHERE id = ? AND ujian_id = ?', [$jid, $uid])) {
+                if (!in_array($rid, $ruangAda, true) || !val('SELECT id FROM jadwal WHERE id = ? AND ujian_id = ?', [$jid, $uid])) {
                     continue;
                 }
-                $a = (int)$v ?: null;
-                $b = (int)($p2[$key] ?? 0) ?: null;
+                $a = $valid($v);
+                $b = $valid($p2[$key] ?? 0);
                 if ($a === $b) {
                     $b = null;
                 }
@@ -50,7 +52,7 @@ if (is_post()) {
         $timpa = (bool)input('timpa');
         $tglAuto = (string)input('tgl_auto', '');
         $pilih = array_filter(array_map('intval', input_arr('pengawas_ids')));
-        $pool = $pilih ?: array_map('intval', array_column($pengawasAll, 'id'));
+        $pool = array_values(array_intersect($pilih, array_map('intval', array_column($pengawasAll, 'id')))) ?: array_map('intval', array_column($pengawasAll, 'id'));
         if (!$pool) {
             flash('danger', 'Data pengawas masih kosong.');
             redirect(url('tugas_pengawas'));

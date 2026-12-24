@@ -80,6 +80,7 @@ function jadwal_list(int $ujianId, ?string $tanggal = null): array
         $j['kelas_ids'] = $map[(int)$j['id']] ?? [];
         $j['kelas_label'] = kelas_label($j['kelas_ids']);
     }
+    unset($j);
     return $list;
 }
 
@@ -176,6 +177,12 @@ function waktu_sesi(array $map, int $sesi, ?string $tanggal = null): ?array
         return [$w['jumat_mulai'], $w['jumat_selesai']];
     }
     return [$w['mulai'], $w['selesai']];
+}
+
+/** Tanggal "YYYY-MM-DD" yang valid, atau '' bila tidak valid. */
+function tgl_valid(string $v): string
+{
+    return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', trim($v), $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1]) ? trim($v) : '';
 }
 
 /** Normalisasi jam "7.30" / "07:30:00" menjadi "07:30", atau '' bila tidak valid. */

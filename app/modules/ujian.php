@@ -12,12 +12,16 @@ if (is_post()) {
             'singkatan'    => nn(input('singkatan')),
             'tahun_ajaran' => nn(input('tahun_ajaran')),
             'semester'     => nn(input('semester')),
-            'tgl_mulai'    => nn(input('tgl_mulai')),
-            'tgl_selesai'  => nn(input('tgl_selesai')),
+            'tgl_mulai'    => nn(tgl_valid((string)input('tgl_mulai'))),
+            'tgl_selesai'  => nn(tgl_valid((string)input('tgl_selesai'))),
             'keterangan'   => nn(input('keterangan')),
         ];
         if ($data['nama'] === '') {
             flash('danger', 'Nama kegiatan wajib diisi.');
+            redirect(url('ujian', ['a' => 'form', 'id' => $id]));
+        }
+        if ($data['tgl_mulai'] && $data['tgl_selesai'] && $data['tgl_selesai'] < $data['tgl_mulai']) {
+            flash('danger', 'Tanggal selesai tidak boleh sebelum tanggal mulai.');
             redirect(url('ujian', ['a' => 'form', 'id' => $id]));
         }
         if ($id) {
@@ -32,8 +36,10 @@ if (is_post()) {
         redirect(url('ujian'));
     }
     if ($action === 'aktifkan') {
-        q('UPDATE ujian SET aktif = (id = ?)', [input_int('id')]);
-        flash('success', 'Kegiatan ujian aktif telah diganti.');
+        if (val('SELECT id FROM ujian WHERE id = ?', [input_int('id')])) {
+            q('UPDATE ujian SET aktif = (id = ?)', [input_int('id')]);
+            flash('success', 'Kegiatan ujian aktif telah diganti.');
+        }
         redirect(url('ujian'));
     }
     if ($action === 'salin') {
@@ -78,6 +84,10 @@ if (is_post()) {
         $id = input_int('id');
         q('DELETE FROM ujian WHERE id = ?', [$id]);
         soal_bersihkan();
+        // bila yang dihapus adalah kegiatan aktif, aktifkan kegiatan terbaru yang tersisa
+        if (!val('SELECT COUNT(*) FROM ujian WHERE aktif = 1')) {
+            q('UPDATE ujian SET aktif = 1 ORDER BY id DESC LIMIT 1');
+        }
         flash('success', 'Kegiatan ujian beserta jadwal, berkas soal, penempatan, dan berita acaranya telah dihapus.');
         redirect(url('ujian'));
     }

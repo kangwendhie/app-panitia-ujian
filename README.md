@@ -130,7 +130,7 @@ Jika ruang tidak cukup untuk semua peserta sekaligus (umum pada ujian berbasis k
 
 ## Pembaruan dari versi sebelumnya
 
-Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`). Struktur database diperbarui otomatis saat aplikasi pertama kali dibuka; tidak perlu menjalankan installer lagi. Versi 1.6 menambah kolom `mapel.pengampu` untuk guru/dosen pengampu. Versi 1.4 menambah kolom `ujian.sesi_waktu` untuk waktu sesi. Versi 1.3 menambah dukungan PWA tanpa perubahan database. Versi 1.2 menambah tabel `token_ujian`, `akses_soal`, `percobaan_login` serta kolom akun di tabel `pengawas`.
+Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`). Struktur database diperbarui otomatis saat aplikasi pertama kali dibuka; tidak perlu menjalankan installer lagi. Versi 1.6 menambah kolom `mapel.pengampu` untuk guru/dosen pengampu dan, sekali saat pembaruan, membersihkan data yatim yang mungkin tertinggal dari fitur reset versi sebelumnya. Versi 1.4 menambah kolom `ujian.sesi_waktu` untuk waktu sesi. Versi 1.3 menambah dukungan PWA tanpa perubahan database. Versi 1.2 menambah tabel `token_ujian`, `akses_soal`, `percobaan_login` serta kolom akun di tabel `pengawas`.
 
 ## Struktur folder
 

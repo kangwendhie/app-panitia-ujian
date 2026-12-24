@@ -79,13 +79,19 @@ if ($page === 'pengawas' && $ua) {
     $def['extra']['Jumlah Tugas'] = '(SELECT COUNT(*) FROM jadwal_pengawas jp JOIN jadwal j ON j.id = jp.jadwal_id WHERE j.ujian_id = ' . (int)$ua['id'] . ' AND (jp.pengawas1_id = t.id OR jp.pengawas2_id = t.id))';
 }
 
+// panjang maksimal tiap kolom teks, agar isian terlalu panjang ditolak dengan pesan yang jelas
+$maxLen = array_column(rows('SELECT COLUMN_NAME c, CHARACTER_MAXIMUM_LENGTH n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', [$table]), 'n', 'c');
+
 /** Validasi & ambil data formulir */
-$collect = function (array $src) use ($def): array {
+$collect = function (array $src) use ($def, $maxLen): array {
     $data = [];
     foreach ($def['fields'] as $k => $f) {
-        $v = trim((string)($src[$k] ?? ''));
+        $v = $src[$k] ?? '';
+        $v = trim(is_scalar($v) ? (string)$v : '');
         if (($f['type'] ?? '') === 'number') {
-            $v = $v === '' ? ($f['default'] ?? 0) : max(0, (int)$v);
+            $v = $v === '' ? ($f['default'] ?? 0) : min(100000, max(0, (int)$v));
+        } elseif (!empty($maxLen[$k]) && mb_strlen($v) > (int)$maxLen[$k]) {
+            throw new RuntimeException($f['label'] . ' maksimal ' . (int)$maxLen[$k] . ' karakter.');
         }
         if (!empty($f['required']) && ($v === '' || $v === null)) {
             throw new RuntimeException($f['label'] . ' wajib diisi.');
@@ -112,7 +118,7 @@ if (is_post()) {
             if ($def['unique'] && $data[$def['unique']] !== null) {
                 $dup = val("SELECT id FROM `$table` WHERE `{$def['unique']}` = ? AND id <> ?", [$data[$def['unique']], $id]);
                 if ($dup) {
-                    throw new RuntimeException($def['fields'][$def['unique']]['label'] . ' "' . e($data[$def['unique']]) . '" sudah digunakan.');
+                    throw new RuntimeException($def['fields'][$def['unique']]['label'] . ' "' . $data[$def['unique']] . '" sudah digunakan.');
                 }
             }
             if ($id) {
@@ -126,7 +132,7 @@ if (is_post()) {
             }
             redirect(url($page));
         } catch (RuntimeException $ex) {
-            flash('danger', e($ex->getMessage()));
+            flash('danger', e(pesan_galat($ex)));
             redirect(url($page, ['a' => 'form', 'id' => $id]));
         }
     }
@@ -165,6 +171,9 @@ if (is_post()) {
         $ids = array_filter(array_map('intval', $single ? [$single] : input_arr('ids')));
         if ($ids) {
             q("DELETE FROM `$table` WHERE id IN (" . in_ph($ids) . ')', array_values($ids));
+            if ($page === 'mapel') {
+                soal_bersihkan(); // berkas soal dari jadwal yang ikut terhapus
+            }
             flash('success', count($ids) . ' data dihapus.');
         }
         redirect(url($page));
@@ -194,7 +203,7 @@ if (is_post()) {
                         $ok++;
                     }
                 } catch (RuntimeException $ex) {
-                    $err[] = 'Baris ' . ($i + 2) . ': ' . $ex->getMessage();
+                    $err[] = 'Baris ' . ($i + 2) . ': ' . pesan_galat($ex);
                 }
             }
             db()->commit();
@@ -203,7 +212,7 @@ if (is_post()) {
             if (db()->inTransaction()) {
                 db()->rollBack();
             }
-            flash('danger', e($ex->getMessage()));
+            flash('danger', e(pesan_galat($ex)));
         }
         redirect(url($page));
     }
@@ -234,7 +243,7 @@ if ($action === 'form') {
         <?php foreach ($def['fields'] as $k => $f): ?>
           <div class="mb-3">
             <label class="form-label"><?= e($f['label']) ?><?= !empty($f['required']) ? ' <span class="text-danger">*</span>' : '' ?></label>
-            <input type="<?= $f['type'] ?? 'text' ?>" name="<?= $k ?>" class="form-control" value="<?= e($rec[$k] ?? ($f['default'] ?? '')) ?>" <?= !empty($f['required']) ? 'required' : '' ?> <?= !empty($f['datalist']) ? 'list="dl_' . $k . '"' : '' ?>>
+            <input type="<?= $f['type'] ?? 'text' ?>" name="<?= $k ?>" class="form-control" value="<?= e($rec[$k] ?? ($f['default'] ?? '')) ?>"<?= !empty($maxLen[$k]) ? ' maxlength="' . (int)$maxLen[$k] . '"' : '' ?><?= ($f['type'] ?? '') === 'number' ? ' min="0" max="100000"' : '' ?> <?= !empty($f['required']) ? 'required' : '' ?> <?= !empty($f['datalist']) ? 'list="dl_' . $k . '"' : '' ?>>
             <?php if (!empty($f['help'])): ?><div class="form-text"><?= e($f['help']) ?></div><?php endif; ?>
             <?php if (!empty($f['datalist'])): ?><datalist id="dl_<?= $k ?>"><?php foreach ($f['datalist'] as $o): ?><option value="<?= e($o) ?>"><?php endforeach; ?></datalist><?php endif; ?>
           </div>

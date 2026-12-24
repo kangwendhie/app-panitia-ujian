@@ -43,7 +43,7 @@ if (is_post()) {
                 'jk'             => $normJk(input('jk')),
                 'tempat_lahir'   => nn(input('tempat_lahir')),
                 'tgl_lahir'      => parse_tanggal((string)input('tgl_lahir')),
-                'kelas_id'       => input_int('kelas_id') ?: null,
+                'kelas_id'       => isset($kelasList[input_int('kelas_id')]) ? input_int('kelas_id') : null,
                 'username'       => nn(input('username')),
                 'password_ujian' => nn(input('password_ujian')),
             ];
@@ -53,6 +53,9 @@ if (is_post()) {
                 }
                 if ($data['nomor_peserta'] && val('SELECT id FROM peserta WHERE nomor_peserta = ? AND id <> ?', [$data['nomor_peserta'], $id])) {
                     throw new RuntimeException('Nomor peserta sudah dipakai peserta lain.');
+                }
+                if ($data['username'] && val('SELECT id FROM peserta WHERE username = ? AND id <> ?', [$data['username'], $id])) {
+                    throw new RuntimeException('Username ujian sudah dipakai peserta lain.');
                 }
                 $old = $id ? row('SELECT foto FROM peserta WHERE id = ?', [$id]) : null;
                 $foto = upload_image('foto', 'foto', 'p' . $id, 1024);
@@ -71,7 +74,7 @@ if (is_post()) {
                 flash('success', 'Data peserta disimpan.');
                 redirect(input('lagi') ? url('peserta', ['a' => 'form', 'kelas' => $data['kelas_id']]) : url('peserta', ['kelas' => $data['kelas_id']]));
             } catch (RuntimeException $ex) {
-                flash('danger', e($ex->getMessage()));
+                flash('danger', e(pesan_galat($ex)));
                 redirect(url('peserta', ['a' => 'form', 'id' => $id]));
             }
             // no break
@@ -90,7 +93,7 @@ if (is_post()) {
         case 'pindah':
             $ids = array_filter(array_map('intval', input_arr('ids')));
             $to = input_int('kelas_tujuan');
-            if ($ids && $to) {
+            if ($ids && isset($kelasList[$to])) {
                 q('UPDATE peserta SET kelas_id = ? WHERE id IN (' . in_ph($ids) . ')', array_merge([$to], array_values($ids)));
                 flash('success', count($ids) . ' peserta dipindahkan ke ' . e($kelasList[$to] ?? '') . '.');
             }
@@ -139,11 +142,25 @@ if (is_post()) {
                             $err[] = 'Baris ' . ($i + 2) . ': nomor peserta ganda';
                             continue;
                         }
-                        db_update('peserta', $rec, 'id = ?', [$exist]);
-                        $upd++;
+                    }
+                    if (!empty($rec['username']) && val('SELECT id FROM peserta WHERE username = ? AND id <> ?', [$rec['username'], (int)$exist])) {
+                        $err[] = 'Baris ' . ($i + 2) . ': username "' . $rec['username'] . '" sudah dipakai peserta lain';
+                        continue;
+                    }
+                    if ($exist) {
+                        try {
+                            db_update('peserta', $rec, 'id = ?', [$exist]);
+                            $upd++;
+                        } catch (PDOException) {
+                            $err[] = 'Baris ' . ($i + 2) . ': data tidak valid atau terlalu panjang';
+                        }
                     } else {
-                        db_insert('peserta', $rec);
-                        $baru++;
+                        try {
+                            db_insert('peserta', $rec);
+                            $baru++;
+                        } catch (PDOException) {
+                            $err[] = 'Baris ' . ($i + 2) . ': data tidak valid atau terlalu panjang';
+                        }
                     }
                 }
                 db()->commit();
@@ -152,7 +169,7 @@ if (is_post()) {
                 if (db()->inTransaction()) {
                     db()->rollBack();
                 }
-                flash('danger', 'Impor gagal: ' . e($ex->getMessage()));
+                flash('danger', 'Impor gagal: ' . e(pesan_galat($ex)));
             }
             redirect(url('peserta'));
             // no break
@@ -209,14 +226,31 @@ if (is_post()) {
             $sumber = input('sumber', 'nomor');
             $panjang = max(4, min(12, input_int('panjang', 6)));
             $count = 0;
-            foreach (rows('SELECT id, nomor_peserta, nis, nisn, username, password_ujian FROM peserta') as $p) {
+            $semua = rows('SELECT id, nomor_peserta, nis, nisn, username, password_ujian FROM peserta ORDER BY id');
+            // username yang tetap dipakai (tidak ditimpa) tidak boleh dipakai ulang
+            $dipakai = [];
+            foreach ($semua as $p) {
+                if ($p['username'] && !$timpa) {
+                    $dipakai[mb_strtolower($p['username'])] = true;
+                }
+            }
+            foreach ($semua as $p) {
                 $d = [];
                 if ($timpa || !$p['username']) {
-                    $d['username'] = match ($sumber) {
+                    $u = match ($sumber) {
                         'nis'   => $p['nis'],
                         'nisn'  => $p['nisn'],
                         default => $p['nomor_peserta'],
                     };
+                    // username harus unik agar setiap peserta bisa masuk
+                    if ($u !== null && $u !== '') {
+                        $dasar = $u;
+                        for ($i = 2; isset($dipakai[mb_strtolower($u)]); $i++) {
+                            $u = $dasar . '-' . $i;
+                        }
+                        $dipakai[mb_strtolower($u)] = true;
+                    }
+                    $d['username'] = $u ?: null;
                 }
                 if ($timpa || !$p['password_ujian']) {
                     $chars = 'abcdefghjkmnpqrstuvwxyz23456789';

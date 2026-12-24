@@ -2,7 +2,7 @@
 /** Label sampul (amplop) soal: 2 label per halaman. */
 $pairs = pilih_jadwal_ruang($uid);
 $logo = upload_url('logo', setting('logo'));
-$jenis = (string)($_GET['jenis'] ?? 'soal');
+$jenis = (is_string($_GET['jenis'] ?? null) ? $_GET['jenis'] : 'soal');
 $judulAmplop = match ($jenis) {
     'jawaban' => 'Lembar Jawaban',
     'keduanya' => 'Naskah Soal & Lembar Jawaban',

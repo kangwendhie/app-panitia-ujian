@@ -171,3 +171,44 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localh
 
   document.querySelectorAll('select[data-search]').forEach(enhance);
 })();
+
+// ---------------------------------------------------------------- Jam otomatis dari waktu sesi
+// <form data-sesi-waktu='{"1":{"mulai":"07:30","selesai":"09:30","jumat_mulai":"","jumat_selesai":""}}'>
+// Mengganti sesi selalu mengisi jam; mengganti tanggal hanya mengisi ulang bila jam belum diubah manual.
+document.querySelectorAll('form[data-sesi-waktu]').forEach(function (f) {
+  var map = {};
+  try { map = JSON.parse(f.getAttribute('data-sesi-waktu')) || {}; } catch (e) { return; }
+  var sesi = f.elements['sesi'], tgl = f.elements['tanggal'], jm = f.elements['jam_mulai'], js = f.elements['jam_selesai'];
+  var info = f.querySelector('[data-sesi-info]');
+  if (!sesi || !jm || !js || !Object.keys(map).length) return;
+  function waktu() {
+    var w = map[parseInt(sesi.value, 10)];
+    if (!w) return null;
+    var jumat = tgl && tgl.value && new Date(tgl.value + 'T00:00:00').getDay() === 5;
+    return (jumat && w.jumat_mulai && w.jumat_selesai) ? [w.jumat_mulai, w.jumat_selesai, true] : [w.mulai, w.selesai, false];
+  }
+  var auto = null; // jam terakhir yang diisi otomatis
+  function tampilInfo(w) {
+    if (!info) return;
+    if (w) info.textContent = 'Waktu sesi ' + sesi.value + ': ' + w[0] + '–' + w[1] + (w[2] ? ' (Jumat)' : '');
+    else info.textContent = 'Waktu sesi ' + (sesi.value || '?') + ' belum diatur; isi jam manual.';
+  }
+  function terapkan(paksa) {
+    var w = waktu();
+    tampilInfo(w);
+    if (!w) return;
+    var belumDiubah = auto && jm.value === auto[0] && js.value === auto[1];
+    if (paksa || belumDiubah) {
+      jm.value = w[0]; js.value = w[1];
+      auto = [w[0], w[1]];
+      [jm, js].forEach(function (el) { el.classList.add('is-valid'); setTimeout(function () { el.classList.remove('is-valid'); }, 900); });
+    }
+  }
+  // saat dibuka: anggap jam "otomatis" bila sama dengan waktu sesinya
+  var w0 = waktu();
+  if (w0 && jm.value === w0[0] && js.value === w0[1]) auto = [w0[0], w0[1]];
+  tampilInfo(w0);
+  sesi.addEventListener('input', function () { terapkan(true); });
+  sesi.addEventListener('change', function () { terapkan(true); });
+  if (tgl) tgl.addEventListener('change', function () { terapkan(false); });
+});

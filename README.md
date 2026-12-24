@@ -13,7 +13,7 @@ Dapat dipakai di **SD/MI, SMP/MTs, SMA/MA, SMK, dan Perguruan Tinggi**. Istilah 
 |---|---|
 | **Peserta Ujian** | Tambah/ubah/hapus, foto, impor Excel (.xlsx) atau CSV, ekspor, buat nomor peserta otomatis (awalan, digit, urut ulang per tingkat), buat akun ujian (username/password untuk CBT), pindah kelas massal |
 | **Kelas, Mata Pelajaran/Kuliah, Ruangan, Pengawas** | Data master, bisa diimpor dan diekspor |
-| **Jadwal Ujian** | Tanggal, sesi, jam, mapel (cukup ketik sebagian kode atau nama untuk mencari), dan kelas peserta (pilih cepat per tingkat). Jadwal bisa disalin dan diimpor |
+| **Jadwal Ujian** | Tanggal, sesi, jam, mapel (cukup ketik sebagian kode atau nama untuk mencari), dan kelas peserta (pilih cepat per tingkat). **Waktu Sesi** per kegiatan (bisa berbeda untuk hari Jumat) mengisi jam mulai/selesai otomatis saat sesi dipilih. Jadwal bisa disalin dan diimpor |
 | **Unggah Soal** | Berkas soal per jadwal ujian (per mata pelajaran/mata kuliah): naskah soal, kunci jawaban, kisi-kisi, lembar jawaban, lainnya. Format PDF, Word, Excel, PowerPoint, ODT/ODS, RTF, TXT, ZIP/RAR, JPG/PNG. Bisa dikunci sebagai **final**, diunduh satu per satu atau sekaligus dalam ZIP, dan **didistribusikan ke peserta** |
 | **Pantau & Token** | Token per ruang untuk setiap jadwal, siapa saja yang sudah membuka soal, buat/ganti token semua ruang, reset akses peserta, cetak slip token |
 | **Pembagian Ruangan** | Otomatis: urut per kelas, **silang antar kelas**, urut nomor, urut abjad, atau acak, mengikuti kapasitas ruang, dan bisa dibagi ke beberapa **sesi**. Manual: atur nomor kursi, pindah ruang, keluarkan atau tambah peserta |
@@ -59,7 +59,7 @@ location ~ ^/(sw\.js|offline\.html)$ { add_header Cache-Control "no-cache"; }
 2. **Kegiatan Ujian**: buat lalu aktifkan kegiatan (mis. *Sumatif Akhir Semester 2026/2027 Ganjil*).
 3. Isi **Kelas, Mata Pelajaran, Ruangan (beserta kapasitas), dan Pengawas**.
 4. **Peserta**: impor dari Excel, lalu klik **Buat Nomor Peserta** (dan **Buat Akun Ujian** bila perlu).
-5. **Jadwal Ujian**: tambahkan jadwal per tanggal, sesi, dan kelas.
+5. **Jadwal Ujian**: atur dulu **Waktu Sesi** (jam mulai dan selesai tiap sesi), lalu tambahkan jadwal per tanggal, sesi, dan kelas. Jam terisi otomatis dari sesinya.
    Lalu di **Unggah Soal**, unggah naskah soal (dan kunci jawaban bila ada) untuk setiap jadwal, kemudian klik **Kunci sebagai final**.
 6. **Pembagian Ruangan → Bagi Otomatis**.
 7. **Tugas Pengawas → Atur Otomatis**.
@@ -130,7 +130,7 @@ Jika ruang tidak cukup untuk semua peserta sekaligus (umum pada ujian berbasis k
 
 ## Pembaruan dari versi sebelumnya
 
-Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`). Struktur database diperbarui otomatis saat aplikasi pertama kali dibuka; tidak perlu menjalankan installer lagi. Versi 1.3 menambah dukungan PWA tanpa perubahan database. Versi 1.2 menambah tabel `token_ujian`, `akses_soal`, `percobaan_login` serta kolom akun di tabel `pengawas`.
+Timpa file aplikasi dengan versi baru (kecuali `config/`, `storage/`, `uploads/`). Struktur database diperbarui otomatis saat aplikasi pertama kali dibuka; tidak perlu menjalankan installer lagi. Versi 1.4 menambah kolom `ujian.sesi_waktu` untuk waktu sesi. Versi 1.3 menambah dukungan PWA tanpa perubahan database. Versi 1.2 menambah tabel `token_ujian`, `akses_soal`, `percobaan_login` serta kolom akun di tabel `pengawas`.
 
 ## Struktur folder
 

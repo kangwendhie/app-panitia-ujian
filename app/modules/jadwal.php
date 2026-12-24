@@ -9,6 +9,7 @@ $ua = require_ujian();
 $uid = (int)$ua['id'];
 $mapelList = pluck(rows("SELECT id, CONCAT(COALESCE(CONCAT(kode, ' - '), ''), nama) n FROM mapel ORDER BY nama"), 'n');
 $kelasAll = kelas_all();
+$sesiMap = sesi_waktu($ua);
 
 $saveKelas = function (int $jadwalId, array $kelasIds): void {
     q('DELETE FROM jadwal_kelas WHERE jadwal_id = ?', [$jadwalId]);
@@ -30,6 +31,9 @@ if (is_post()) {
             'keterangan'  => nn(input('keterangan')),
         ];
         $kelasIds = input_arr('kelas_ids');
+        if (($data['jam_mulai'] === '' || $data['jam_selesai'] === '') && ($w = waktu_sesi($sesiMap, $data['sesi'], $data['tanggal']))) {
+            [$data['jam_mulai'], $data['jam_selesai']] = $w;
+        }
         $err = null;
         if (!$data['mapel_id'] || !$data['tanggal'] || !$data['jam_mulai'] || !$data['jam_selesai']) {
             $err = L('mapel') . ', tanggal dan jam wajib diisi.';
@@ -55,6 +59,45 @@ if (is_post()) {
             redirect(url('jadwal', ['a' => 'form', 'copy' => $id]));
         }
         redirect(url('jadwal'));
+    }
+    if ($action === 'sesi') {
+        $map = [];
+        $err = [];
+        foreach ((array)($_POST['mulai'] ?? []) as $i => $_) {
+            $n = (int)$i;
+            $m = jam_valid((string)($_POST['mulai'][$i] ?? ''));
+            $sl = jam_valid((string)($_POST['selesai'][$i] ?? ''));
+            $jm = jam_valid((string)($_POST['jumat_mulai'][$i] ?? ''));
+            $js = jam_valid((string)($_POST['jumat_selesai'][$i] ?? ''));
+            if ($n < 1 || ($m === '' && $sl === '')) {
+                continue;
+            }
+            if ($m === '' || $sl === '' || $sl <= $m) {
+                $err[] = "Sesi $n: jam selesai harus setelah jam mulai.";
+                continue;
+            }
+            if (($jm !== '' || $js !== '') && ($jm === '' || $js === '' || $js <= $jm)) {
+                $err[] = "Sesi $n: jam Jumat tidak lengkap atau jam selesai tidak setelah jam mulai.";
+                $jm = $js = '';
+            }
+            $map[$n] = ['mulai' => $m, 'selesai' => $sl, 'jumat_mulai' => $jm, 'jumat_selesai' => $js];
+        }
+        ksort($map);
+        db_update('ujian', ['sesi_waktu' => $map ? json_encode($map) : null], 'id = ?', [$uid]);
+        $msg = 'Waktu sesi disimpan (' . count($map) . ' sesi).';
+        if ($map && input('terapkan')) {
+            $n = 0;
+            foreach (rows('SELECT id, sesi, tanggal, jam_mulai, jam_selesai FROM jadwal WHERE ujian_id = ?', [$uid]) as $j) {
+                $w = waktu_sesi($map, (int)$j['sesi'], $j['tanggal']);
+                if ($w && ([jam($j['jam_mulai']), jam($j['jam_selesai'])] !== $w)) {
+                    db_update('jadwal', ['jam_mulai' => $w[0], 'jam_selesai' => $w[1]], 'id = ?', [$j['id']]);
+                    $n++;
+                }
+            }
+            $msg .= " Jam pada $n jadwal diperbarui.";
+        }
+        flash($err ? 'warning' : 'success', e($msg) . ($err ? '<br><small>' . e(implode(' ', $err)) . '</small>' : ''));
+        redirect(url('jadwal', ['a' => 'sesi']));
     }
     if ($action === 'delete') {
         $single = input_int('id');
@@ -89,6 +132,14 @@ if (is_post()) {
                     }
                 }
                 unset($jj);
+                $sesiNo = max(1, (int)($r['sesi'] ?? 1));
+                if (($jm === '' || $js === '') && $tgl && ($w = waktu_sesi($sesiMap, $sesiNo, $tgl))) {
+                    [$jm, $js] = $w;
+                }
+                if ($tgl && $mapelTxt !== '' && ($jm === '' || $js === '')) {
+                    $err[] = $baris . "jam kosong dan waktu sesi $sesiNo belum diatur";
+                    continue;
+                }
                 if (!$tgl || $mapelTxt === '' || !preg_match('/^\d{1,2}:\d{2}/', $jm) || !preg_match('/^\d{1,2}:\d{2}/', $js)) {
                     $err[] = $baris . 'tanggal/mapel/jam tidak valid';
                     continue;
@@ -123,7 +174,7 @@ if (is_post()) {
                 }
                 $jid = db_insert('jadwal', [
                     'ujian_id' => $uid, 'mapel_id' => $mid, 'tanggal' => $tgl,
-                    'sesi' => max(1, (int)($r['sesi'] ?? 1)), 'jam_mulai' => $jm, 'jam_selesai' => $js,
+                    'sesi' => $sesiNo, 'jam_mulai' => $jm, 'jam_selesai' => $js,
                     'keterangan' => nn($r['keterangan'] ?? ''),
                 ]);
                 $saveKelas($jid, $kIds);
@@ -149,6 +200,40 @@ if ($action === 'template') {
     ]);
 }
 
+if ($action === 'sesi') {
+    $title = 'Waktu Sesi';
+    $baris = max(4, ($sesiMap ? max(array_keys($sesiMap)) : 0) + 2);
+    $baris = max($baris, (int)val('SELECT MAX(sesi) FROM jadwal WHERE ujian_id = ?', [$uid]));
+    $baris = min($baris, 20);
+    $contoh = [1 => ['07:30', '09:30'], 2 => ['10:00', '12:00'], 3 => ['13:00', '15:00']];
+    ?>
+    <div class="page-head"><h1><i class="bi bi-clock"></i> Waktu Sesi</h1><a href="<?= e(url('jadwal')) ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Kembali</a></div>
+    <div class="card" style="max-width:820px"><div class="card-body">
+      <p class="small text-muted mb-3">Jam mulai dan selesai setiap sesi untuk <b><?= e($ua['nama']) ?></b>. Saat menambah atau mengubah jadwal, memilih sesi akan mengisi jam secara otomatis (jam tetap bisa diubah manual). Impor jadwal dengan kolom jam kosong juga memakai waktu ini. Kolom <b>Jumat</b> diisi bila jam hari Jumat berbeda; kosongkan bila sama.</p>
+      <form method="post" action="<?= e(url('jadwal', ['a' => 'sesi'])) ?>"><?= csrf_field() ?>
+        <div class="table-responsive"><table class="table table-sm align-middle mb-2">
+          <thead><tr><th style="width:70px">Sesi</th><th>Mulai</th><th>Selesai</th><th class="text-muted fw-normal">Jumat mulai</th><th class="text-muted fw-normal">Jumat selesai</th></tr></thead>
+          <tbody>
+          <?php for ($i = 1; $i <= $baris; $i++): $w = $sesiMap[$i] ?? null; ?>
+            <tr>
+              <td class="fw-semibold"><?= $i ?></td>
+              <td><input type="time" name="mulai[<?= $i ?>]" class="form-control form-control-sm" value="<?= e($w['mulai'] ?? '') ?>" placeholder="<?= e($contoh[$i][0] ?? '') ?>"></td>
+              <td><input type="time" name="selesai[<?= $i ?>]" class="form-control form-control-sm" value="<?= e($w['selesai'] ?? '') ?>"></td>
+              <td><input type="time" name="jumat_mulai[<?= $i ?>]" class="form-control form-control-sm" value="<?= e($w['jumat_mulai'] ?? '') ?>"></td>
+              <td><input type="time" name="jumat_selesai[<?= $i ?>]" class="form-control form-control-sm" value="<?= e($w['jumat_selesai'] ?? '') ?>"></td>
+            </tr>
+          <?php endfor; ?>
+          </tbody>
+        </table></div>
+        <p class="small text-muted">Kosongkan jam mulai dan selesai untuk menghapus sesi. Baris kosong bertambah setelah disimpan.</p>
+        <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="terapkan" value="1" id="terapkan"><label class="form-check-label" for="terapkan">Perbarui juga jam pada jadwal yang sudah ada sesuai sesinya</label></div>
+        <button class="btn btn-primary"><i class="bi bi-save"></i> Simpan</button>
+      </form>
+    </div></div>
+    <?php
+    return;
+}
+
 if ($action === 'form') {
     $id = input_int('id');
     $copy = input_int('copy');
@@ -157,6 +242,13 @@ if ($action === 'form') {
         // salin: kosongkan mapel agar dipilih ulang, sesi berikutnya
         $j['mapel_id'] = null;
     }
+    if (!$j) {
+        // jadwal baru: jam mengikuti waktu sesi 1 bila sudah diatur
+        $tglBaru = $ua['tgl_mulai'] ?? '';
+        if ($w = waktu_sesi($sesiMap, 1, $tglBaru ?: null)) {
+            $j = ['sesi' => 1, 'tanggal' => $tglBaru ?: null, 'jam_mulai' => $w[0], 'jam_selesai' => $w[1]];
+        }
+    }
     $title = $id ? 'Ubah Jadwal' : 'Tambah Jadwal';
     $sel = $j['kelas_ids'] ?? [];
     $tingkatList = array_values(array_unique(array_filter(array_map(fn($k) => (string)$k['tingkat'], $kelasAll), 'strlen')));
@@ -164,12 +256,13 @@ if ($action === 'form') {
     <div class="page-head"><h1><i class="bi bi-calendar-week"></i> <?= e($title) ?></h1><a href="<?= e(url('jadwal')) ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Kembali</a></div>
     <?php if (!$mapelList): ?><div class="alert alert-warning">Belum ada data <?= e(L('mapel')) ?>. <a href="<?= e(url('mapel', ['a' => 'form'])) ?>">Tambahkan dahulu</a>.</div><?php endif; ?>
     <div class="card" style="max-width:900px"><div class="card-body">
-    <form method="post" action="<?= e(url('jadwal', ['a' => 'save'])) ?>"><?= csrf_field() ?>
+    <form method="post" action="<?= e(url('jadwal', ['a' => 'save'])) ?>" data-sesi-waktu="<?= e(json_encode((object)$sesiMap)) ?>"><?= csrf_field() ?>
       <input type="hidden" name="id" value="<?= (int)$id ?>">
       <div class="row g-3">
         <div class="col-md-6"><label class="form-label"><?= e(L('mapel')) ?> <span class="text-danger">*</span></label><select name="mapel_id" class="form-select" required data-search="Ketik kode atau nama <?= e(strtolower(L('mapel'))) ?>..." data-search-label="<?= e(strtolower(L('mapel'))) ?>"<?= empty($j['mapel_id']) ? ' autofocus' : '' ?>><?= options($mapelList, $j['mapel_id'] ?? '', '- pilih -') ?></select></div>
         <div class="col-md-3"><label class="form-label">Tanggal <span class="text-danger">*</span></label><input type="date" name="tanggal" class="form-control" value="<?= e($j['tanggal'] ?? $ua['tgl_mulai'] ?? '') ?>" min="<?= e($ua['tgl_mulai'] ?? '') ?>" required></div>
-        <div class="col-md-3"><label class="form-label">Sesi</label><input type="number" name="sesi" min="1" max="20" class="form-control" value="<?= e($j['sesi'] ?? 1) ?>"></div>
+        <div class="col-md-3"><label class="form-label">Sesi</label><input type="number" name="sesi" min="1" max="20" class="form-control" value="<?= e($j['sesi'] ?? 1) ?>">
+          <div class="form-text" data-sesi-info><?php if (!$sesiMap): ?>Jam belum otomatis. <a href="<?= e(url('jadwal', ['a' => 'sesi'])) ?>">Atur waktu sesi</a><?php endif; ?></div></div>
         <div class="col-md-3"><label class="form-label">Jam Mulai <span class="text-danger">*</span></label><input type="time" name="jam_mulai" class="form-control" value="<?= e(jam($j['jam_mulai'] ?? '07:30')) ?>" required></div>
         <div class="col-md-3"><label class="form-label">Jam Selesai <span class="text-danger">*</span></label><input type="time" name="jam_selesai" class="form-control" value="<?= e(jam($j['jam_selesai'] ?? '09:30')) ?>" required></div>
         <div class="col-md-6"><label class="form-label">Keterangan</label><input name="keterangan" class="form-control" value="<?= e($j['keterangan'] ?? '') ?>"></div>
@@ -219,6 +312,7 @@ foreach ($list as $j) {
   <h1><i class="bi bi-calendar-week"></i> Jadwal Ujian</h1>
   <a href="<?= e(url('jadwal', ['a' => 'form'])) ?>" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Tambah Jadwal</a>
   <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#mImport"><i class="bi bi-file-earmark-arrow-up"></i> Impor</button>
+  <a href="<?= e(url('jadwal', ['a' => 'sesi'])) ?>" class="btn btn-outline-primary btn-sm"><i class="bi bi-clock"></i> Waktu Sesi<?= $sesiMap ? ' (' . count($sesiMap) . ')' : '' ?></a>
   <a href="<?= e(url('print', ['t' => 'jadwal'])) ?>" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Cetak Jadwal</a>
 </div>
 <form method="post" action="<?= e(url('jadwal', ['a' => 'delete'])) ?>"><?= csrf_field() ?>
@@ -262,6 +356,7 @@ foreach ($list as $j) {
     <div class="modal-body small">
       <p>Kolom: <code>tanggal, sesi, jam_mulai, jam_selesai, mapel, kelas, keterangan</code>.</p>
       <ul>
+        <li><code>jam_mulai</code>, <code>jam_selesai</code>: boleh dikosongkan bila <a href="<?= e(url('jadwal', ['a' => 'sesi'])) ?>">waktu sesi</a> sudah diatur; jam diambil dari sesinya.</li>
         <li><code>mapel</code>: kode atau nama <?= e(strtolower(L('mapel'))) ?> (dibuat otomatis bila belum ada).</li>
         <li><code>kelas</code>: nama <?= e(strtolower(L('kelas'))) ?> dipisah koma, atau <code>tingkat:10</code>, atau <code>semua</code>.</li>
       </ul>

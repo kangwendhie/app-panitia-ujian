@@ -140,3 +140,50 @@ function tanggal_ujian(int $ujianId): array
 {
     return array_column(rows('SELECT DISTINCT tanggal FROM jadwal WHERE ujian_id = ? ORDER BY tanggal', [$ujianId]), 'tanggal');
 }
+
+/* ------------------------------------------------------------ waktu sesi */
+
+/**
+ * Waktu tiap sesi untuk satu kegiatan ujian:
+ * [sesi => ['mulai' => 'HH:MM', 'selesai' => 'HH:MM', 'jumat_mulai' => ?, 'jumat_selesai' => ?]]
+ */
+function sesi_waktu(?array $ujian): array
+{
+    $raw = json_decode((string)($ujian['sesi_waktu'] ?? ''), true);
+    $out = [];
+    foreach (is_array($raw) ? $raw : [] as $s => $w) {
+        if ((int)$s > 0 && is_array($w) && !empty($w['mulai']) && !empty($w['selesai'])) {
+            $out[(int)$s] = [
+                'mulai'         => (string)$w['mulai'],
+                'selesai'       => (string)$w['selesai'],
+                'jumat_mulai'   => (string)($w['jumat_mulai'] ?? ''),
+                'jumat_selesai' => (string)($w['jumat_selesai'] ?? ''),
+            ];
+        }
+    }
+    ksort($out);
+    return $out;
+}
+
+/** Jam [mulai, selesai] untuk sesi pada tanggal tertentu (jam khusus Jumat bila diatur), atau null. */
+function waktu_sesi(array $map, int $sesi, ?string $tanggal = null): ?array
+{
+    $w = $map[$sesi] ?? null;
+    if (!$w) {
+        return null;
+    }
+    if ($tanggal && $w['jumat_mulai'] !== '' && $w['jumat_selesai'] !== '' && date('N', strtotime($tanggal)) === '5') {
+        return [$w['jumat_mulai'], $w['jumat_selesai']];
+    }
+    return [$w['mulai'], $w['selesai']];
+}
+
+/** Normalisasi jam "7.30" / "07:30:00" menjadi "07:30", atau '' bila tidak valid. */
+function jam_valid(string $v): string
+{
+    $v = str_replace('.', ':', trim($v));
+    if (!preg_match('/^(\d{1,2}):(\d{2})/', $v, $m) || (int)$m[1] > 23 || (int)$m[2] > 59) {
+        return '';
+    }
+    return sprintf('%02d:%02d', (int)$m[1], (int)$m[2]);
+}

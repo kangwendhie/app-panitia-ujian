@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS ujian (
   tgl_selesai DATE NULL,
   aktif TINYINT(1) NOT NULL DEFAULT 0,
   keterangan TEXT NULL,
+  sesi_waktu TEXT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
